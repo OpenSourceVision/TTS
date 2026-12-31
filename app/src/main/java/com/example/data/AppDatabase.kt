@@ -184,23 +184,22 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         private fun hasTable(db: SupportSQLiteDatabase, tableName: String): Boolean {
-            var cursor: android.database.Cursor? = null
-            try {
-                cursor = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='$tableName'", emptyArray<Any?>())
-                return cursor != null && cursor.count > 0
+            return try {
+                db.query(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                    arrayOf(tableName)
+                ).use { cursor ->
+                    cursor.count > 0
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
-            } finally {
-                cursor?.close()
+                false
             }
-            return false
         }
 
         private fun hasColumn(db: SupportSQLiteDatabase, tableName: String, columnName: String): Boolean {
-            var cursor: android.database.Cursor? = null
-            try {
-                cursor = db.query("PRAGMA table_info(`$tableName`)", emptyArray<Any?>())
-                if (cursor != null) {
+            return try {
+                db.query("PRAGMA table_info(`$tableName`)", emptyArray<Any?>()).use { cursor ->
                     val nameIndex = cursor.getColumnIndex("name")
                     if (nameIndex != -1) {
                         while (cursor.moveToNext()) {
@@ -209,13 +208,12 @@ abstract class AppDatabase : RoomDatabase() {
                             }
                         }
                     }
+                    false
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-            } finally {
-                cursor?.close()
+                false
             }
-            return false
         }
 
         fun getDatabase(context: Context): AppDatabase {
@@ -226,7 +224,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "tts_forwarder_database"
                 )
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
-                .fallbackToDestructiveMigration()
+                .fallbackToDestructiveMigration(true)
                 .build()
                 INSTANCE = instance
                 instance

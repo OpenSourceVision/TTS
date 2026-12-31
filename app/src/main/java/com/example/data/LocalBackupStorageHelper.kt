@@ -119,55 +119,73 @@ object LocalBackupStorageHelper {
 
         val projection = arrayOf(MediaStore.MediaColumns._ID)
         val selection =
-            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-        val selectionArgs = arrayOf(fileName, "%$relativeDir%")
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?)"
+        val selectionArgs = arrayOf(fileName, "$relativeDir/", relativeDir)
 
-        val existingUri = resolver.query(
+        val existingUris = mutableListOf<android.net.Uri>()
+        resolver.query(
             MediaStore.Downloads.EXTERNAL_CONTENT_URI,
             projection,
             selection,
             selectionArgs,
             "${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
         )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID))
-                ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
-            } else {
-                null
+            val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idCol)
+                existingUris.add(ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id))
             }
         }
 
-        if (existingUri != null) {
+        if (existingUris.isNotEmpty()) {
+            val primaryUri = existingUris.first()
             try {
-                val stream = resolver.openOutputStream(existingUri, "wt")
+                val stream = resolver.openOutputStream(primaryUri, "wt")
                 if (stream != null) {
                     stream.use { out ->
                         out.write(bytes)
                         out.flush()
                     }
+                    // Clean up any stale duplicate entries in Download/TTS
+                    for (dupIndex in 1 until existingUris.size) {
+                        try {
+                            resolver.delete(existingUris[dupIndex], null, null)
+                        } catch (_: Exception) {
+                        }
+                    }
                     return true
                 }
             } catch (_: Exception) {
             }
-            // Stale MediaStore entry (e.g. file deleted externally); remove and re-insert cleanly
-            try {
-                resolver.delete(existingUri, null, null)
-            } catch (_: Exception) {
+            // Stale MediaStore entries (e.g. file deleted externally); remove and re-insert cleanly
+            for (uri in existingUris) {
+                try {
+                    resolver.delete(uri, null, null)
+                } catch (_: Exception) {
+                }
             }
         }
 
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDir/")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val insertedUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
         return try {
-            resolver.openOutputStream(insertedUri, "wt")?.use { out ->
+            val outStream = resolver.openOutputStream(insertedUri, "wt")
+            if (outStream == null) {
+                try {
+                    resolver.delete(insertedUri, null, null)
+                } catch (_: Exception) {
+                }
+                return false
+            }
+            outStream.use { out ->
                 out.write(bytes)
                 out.flush()
-            } ?: return false
+            }
             val doneValues = ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }
@@ -198,8 +216,8 @@ object LocalBackupStorageHelper {
                 try {
                     val projection = arrayOf(MediaStore.MediaColumns._ID)
                     val selection =
-                        "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-                    val selectionArgs = arrayOf(name, "%$relativeDir%")
+                        "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?)"
+                    val selectionArgs = arrayOf(name, "$relativeDir/", relativeDir)
                     resolver.query(
                         MediaStore.Downloads.EXTERNAL_CONTENT_URI,
                         projection,
@@ -270,5 +288,39 @@ object LocalBackupStorageHelper {
         }
 
         return null
+    }
+
+    /**
+     * Delete [fileName] from all TTS backup locations (MediaStore Download/TTS, public dirs, and app TTS dirs).
+     */
+    fun deleteFromTtsDirectory(
+        context: Context,
+        fileName: String
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                val resolver = context.contentResolver
+                val relativeDir = "${Environment.DIRECTORY_DOWNLOADS}/$TTS_DIR_NAME"
+                val selection =
+                    "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND (${MediaStore.MediaColumns.RELATIVE_PATH} = ? OR ${MediaStore.MediaColumns.RELATIVE_PATH} = ?)"
+                val selectionArgs = arrayOf(fileName, "$relativeDir/", relativeDir)
+                resolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, selection, selectionArgs)
+            } catch (_: Exception) {
+            }
+        }
+
+        val dirs = listOfNotNull(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)?.let { File(it, TTS_DIR_NAME) },
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)?.let { File(it, TTS_DIR_NAME) },
+            context.getExternalFilesDir(null)?.let { File(it, TTS_DIR_NAME) },
+            File(context.filesDir, TTS_DIR_NAME)
+        )
+        for (dir in dirs) {
+            try {
+                val file = File(dir, fileName)
+                if (file.exists()) file.delete()
+            } catch (_: Exception) {
+            }
+        }
     }
 }

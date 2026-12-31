@@ -48,7 +48,9 @@ class CrashHandler private constructor(private val context: Context) : Thread.Un
 
         sb.append("=================== CRASH REPORT ===================\n")
         sb.append("Time: ").append(timeStr).append("\n")
-        sb.append("Thread: ").append(thread.name).append(" (id: ").append(thread.id).append(")\n")
+        @Suppress("DEPRECATION")
+        val threadId = thread.id
+        sb.append("Thread: ").append(thread.name).append(" (id: ").append(threadId).append(")\n")
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n")
         sb.append("Android SDK: ").append(Build.VERSION.SDK_INT).append(" (Release: ").append(Build.VERSION.RELEASE).append(")\n")
         sb.append("Exception: ").append(throwable.javaClass.name).append(": ").append(throwable.message).append("\n")

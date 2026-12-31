@@ -74,6 +74,18 @@ interface AppDao {
     @Query("DELETE FROM rules")
     suspend fun clearAllRules()
 
+    @androidx.room.Transaction
+    suspend fun replaceAllRuleGroupsAndRules(groupsWithRules: List<Pair<RuleGroupEntity, List<RuleEntity>>>) {
+        clearAllRules()
+        clearAllRuleGroups()
+        for ((group, rules) in groupsWithRules) {
+            val groupId = insertRuleGroup(group)
+            for (rule in rules) {
+                insertRule(rule.copy(groupId = groupId))
+            }
+        }
+    }
+
     @Query("SELECT * FROM polyphone_cache WHERE windowText = :window AND targetIndex = :idx")
     suspend fun findPolyphoneCache(window: String, idx: Int): PolyphoneCacheRow?
 

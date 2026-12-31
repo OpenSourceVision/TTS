@@ -31,7 +31,7 @@ object TextRuleProcessor {
                 val replacement = rule.replacement
                 if (target.isEmpty()) continue
                 try {
-                    val regex = Regex(target)
+                    val regex = RulePatternCache.getOrCompile(target).toRegex()
                     var hit = false
                     val replaced = regex.replace(processed) { matchResult ->
                         hit = true

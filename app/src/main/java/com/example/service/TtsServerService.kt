@@ -30,9 +30,10 @@ import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.applicationEngineEnvironment
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.contentCharset
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.httpMethod
-import io.ktor.server.request.receiveText
+import io.ktor.server.request.receiveChannel
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondBytesWriter
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,6 +62,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 class TtsServerService : Service() {
 
@@ -76,6 +79,9 @@ class TtsServerService : Service() {
 
     private var activeTts: TextToSpeech? = null
     private var activeEnginePackage: String? = null
+    private var requestedEnginePackage: String? = null
+    private var fallbackRetryAfterMs: Long = 0L
+    private val utteranceSeq = AtomicLong(0L)
     private val consecutiveFailureCount = java.util.concurrent.atomic.AtomicInteger(0)
     private val synthesisMutex = Mutex()
     private val pendingUtterances = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
@@ -86,6 +92,8 @@ class TtsServerService : Service() {
     companion object {
         private const val CHANNEL_ID = "TtsServerChannel"
         private const val NOTIFICATION_ID = 2026
+        private const val PER_UTTERANCE_TIMEOUT_MS = 10_000L
+        private const val FALLBACK_RETRY_COOLDOWN_MS = 60_000L
 
         const val ACTION_START_SERVER = "com.example.ACTION_START_SERVER"
         const val ACTION_STOP_SERVER = "com.example.ACTION_STOP_SERVER"
@@ -320,6 +328,40 @@ class TtsServerService : Service() {
         _isServerRunning.value = false
     }
 
+    private fun isClientDisconnectException(e: Throwable): Boolean {
+        val msg = e.message ?: ""
+        return e is kotlinx.coroutines.CancellationException ||
+            e is java.net.SocketException ||
+            e.javaClass.name.contains("Channel") ||
+            e.javaClass.name.contains("Socket") ||
+            msg.contains("Broken pipe", ignoreCase = true) ||
+            msg.contains("Connection reset", ignoreCase = true) ||
+            msg.contains("ClosedReceiveChannelException", ignoreCase = true) ||
+            msg.contains("ClosedWriteChannelException", ignoreCase = true)
+    }
+
+    private suspend fun readRequestBodyLimited(
+        call: ApplicationCall,
+        maxBytes: Int = 65536
+    ): Pair<String, Boolean> {
+        val channel = call.receiveChannel()
+        val buffer = ByteArray(4096)
+        val out = java.io.ByteArrayOutputStream()
+        var total = 0
+        while (true) {
+            val read = channel.readAvailable(buffer, 0, buffer.size)
+            if (read == -1) break
+            if (read == 0) continue
+            total += read
+            if (total > maxBytes) {
+                return Pair("", true)
+            }
+            out.write(buffer, 0, read)
+        }
+        val charset = call.request.contentCharset() ?: Charsets.UTF_8
+        return Pair(out.toString(charset.name()), false)
+    }
+
     // 【关键改动5】：核心请求处理逻辑全流程迁移至 Ktor ApplicationCall
     private suspend fun handleTtsRequest(call: ApplicationCall) {
         val startTime = System.currentTimeMillis()
@@ -328,42 +370,60 @@ class TtsServerService : Service() {
 
         try {
             requestSemaphore.withPermit {
-                // 【关键改动6】：64KB 请求体大小限制拦截（优先检查 Header，超过则直接报 400 并记入日志）
-                val contentLength = call.request.contentLength() ?: 0L
-                if (contentLength > 65536) {
+                // 【关键改动6】：64KB 请求体大小限制拦截（兼容无 Content-Length 的 chunked POST）
+                val contentLength = call.request.contentLength()
+                if (contentLength != null && contentLength > 65536) {
                     val duration = System.currentTimeMillis() - startTime
                     logToDatabase("HTTP Request ($contentLength bytes)", "System", "FAILED", duration, "Request Body Too Large (Max 64KB)", null)
                     call.respondText("Request Body Too Large (Max 64KB)", status = HttpStatusCode.BadRequest)
                     return@withPermit
                 }
 
-                // 【关键改动7】：针对 GET 请求或空 Body，跳过 receiveText 防止 Ktor CIO 管道异常挂起或报错
+                // 【关键改动7】：仅在 GET 或明确 contentLength == 0 时跳过读取；chunked POST 按 64KB 上限流式读取防止大包内存占用
+                var bodyReadError: String? = null
+                var bodyTooLarge = false
                 val requestBody = if (call.request.httpMethod == HttpMethod.Get || contentLength == 0L) {
                     ""
                 } else {
-                    withTimeoutOrNull(8000) {
-                        try {
-                            call.receiveText()
-                        } catch (e: Throwable) {
-                            ""
+                    try {
+                        val readOutcome = withTimeoutOrNull(8000) {
+                            readRequestBodyLimited(call, maxBytes = 65536)
                         }
-                    } ?: ""
+                        if (readOutcome == null) {
+                            bodyReadError = "Request body read timeout (8s)"
+                            ""
+                        } else if (readOutcome.second) {
+                            bodyTooLarge = true
+                            ""
+                        } else {
+                            readOutcome.first
+                        }
+                    } catch (e: Throwable) {
+                        if (isClientDisconnectException(e)) {
+                            throw e
+                        }
+                        bodyReadError = "Request body read error: ${e.javaClass.simpleName}: ${e.message}"
+                        ""
+                    }
                 }
 
-                if (requestBody.toByteArray(Charsets.UTF_8).size > 65536) {
+                if (bodyTooLarge) {
                     val duration = System.currentTimeMillis() - startTime
                     logToDatabase("HTTP Request", "System", "FAILED", duration, "Request Body Too Large (Max 64KB)", null)
                     call.respondText("Request Body Too Large (Max 64KB)", status = HttpStatusCode.BadRequest)
                     return@withPermit
                 }
 
-                // 【关键改动8】：保留完整的参数合并逻辑（Query 参数 + JSON Body / Form Body，保持优先级与别名兼容）
+                // 【关键改动8】：保留完整的参数合并逻辑（Query 参数 + JSON Body / Form Body / 纯文本，避免正文含 '=' 被误解析）
                 val params = mutableMapOf<String, String>()
                 call.request.queryParameters.forEach { key, values ->
                     if (values.isNotEmpty()) {
                         params[key] = values.first()
                     }
                 }
+
+                val contentTypeHeader = call.request.headers["Content-Type"]
+                val isFormUrlEncoded = contentTypeHeader?.contains("application/x-www-form-urlencoded", ignoreCase = true) == true
 
                 if (requestBody.isNotBlank()) {
                     val trimmedBody = requestBody.trim()
@@ -378,10 +438,10 @@ class TtsServerService : Service() {
                         } catch (e: Throwable) {
                             // Not valid JSON
                         }
-                    } else if (trimmedBody.contains("=")) {
-                        params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody))
+                    } else if (TtsSynthesisHelper.looksLikeFormBody(trimmedBody)) {
+                        params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = !isFormUrlEncoded))
                     } else {
-                        // 如果 POST Body 直接是纯文本（阅读 App 常用配置），直接作为朗读文本
+                        // 如果 POST Body 直接是纯文本（阅读 App 常用配置，包括含 '=' 的正文），直接作为朗读文本
                         params["text"] = trimmedBody
                     }
                 }
@@ -391,8 +451,13 @@ class TtsServerService : Service() {
                 text = TtsSynthesisHelper.decodeIfStillUrlEncoded(rawExtractedText)
                 if (text.isEmpty()) {
                     val duration = System.currentTimeMillis() - startTime
-                    logToDatabase("(Empty text parameter)", "System", "FAILED", duration, "Error: 'text' or 'key' parameter is required.", null)
-                    call.respondText("Error: 'text' or 'key' parameter is required.", status = HttpStatusCode.BadRequest)
+                    val err = bodyReadError ?: "Error: 'text' or 'key' parameter is required."
+                    val label = if (bodyReadError != null) "(Body read failed)" else "(Empty text parameter)"
+                    logToDatabase(label, "System", "FAILED", duration, err, null)
+                    call.respondText(
+                        err,
+                        status = if (bodyReadError != null) HttpStatusCode.InternalServerError else HttpStatusCode.BadRequest
+                    )
                     return@withPermit
                 }
 
@@ -422,12 +487,28 @@ class TtsServerService : Service() {
                     return@withPermit
                 }
 
-                val resultPair = withTimeoutOrNull(60000) {
-                    synthesisMutex.withLock {
-                        synthesizeText(text, rate, pitch, enginePackage)
+                // 将排队等待锁超时与实际合成超时分开计算，防止多个长段并发时排队耗尽合成超时；使用 locked 标志避免超时取消竞态导致未释放锁
+                var locked = false
+                val resultPair = try {
+                    val acquired = withTimeoutOrNull(60000) {
+                        synthesisMutex.lock()
+                        locked = true
+                        true
+                    } ?: false
+
+                    if (!acquired) {
+                        Pair(null, "Server synthesis queue wait timeout (60s)")
+                    } else {
+                        withTimeoutOrNull(60000) {
+                            synthesizeText(text, rate, pitch, enginePackage)
+                        } ?: Pair(null, "Server synthesis execution timeout (60s)")
+                    }
+                } finally {
+                    if (locked) {
+                        synthesisMutex.unlock()
                     }
                 }
-                val (audioBytes, errorDetails) = resultPair ?: Pair(null, "Server synthesis queue timeout (60s)")
+                val (audioBytes, errorDetails) = resultPair
 
                 if (audioBytes == null || !TtsSynthesisHelper.isValidWav(audioBytes)) {
                     val duration = System.currentTimeMillis() - startTime
@@ -444,17 +525,7 @@ class TtsServerService : Service() {
                     logToDatabase(originalText, enginePackage, "SUCCESS", duration, null, hitsJson)
                 } catch (e: Throwable) {
                     val duration = System.currentTimeMillis() - startTime
-                    val msg = e.message ?: ""
-                    val isClientDisconnect = e is kotlinx.coroutines.CancellationException ||
-                            e is java.net.SocketException ||
-                            e.javaClass.name.contains("Channel") ||
-                            e.javaClass.name.contains("Socket") ||
-                            msg.contains("Broken pipe", ignoreCase = true) ||
-                            msg.contains("Connection reset", ignoreCase = true) ||
-                            msg.contains("ClosedReceiveChannelException", ignoreCase = true) ||
-                            msg.contains("ClosedWriteChannelException", ignoreCase = true)
-
-                    if (isClientDisconnect) {
+                    if (isClientDisconnectException(e)) {
                         logToDatabase(originalText, enginePackage, "CANCELLED", duration, "客户端主动断开连接 (Broken pipe/预加载取消)", hitsJson)
                     } else {
                         logToDatabase(originalText, enginePackage, "FAILED", duration, e.message, hitsJson)
@@ -463,15 +534,7 @@ class TtsServerService : Service() {
             }
         } catch (e: Throwable) {
             val duration = System.currentTimeMillis() - startTime
-            val msg = e.message ?: ""
-            val isClientDisconnect = e is kotlinx.coroutines.CancellationException ||
-                    e is java.net.SocketException ||
-                    e.javaClass.name.contains("Channel") ||
-                    e.javaClass.name.contains("Socket") ||
-                    msg.contains("Broken pipe", ignoreCase = true) ||
-                    msg.contains("Connection reset", ignoreCase = true)
-
-            if (isClientDisconnect) {
+            if (isClientDisconnectException(e)) {
                 logToDatabase(text.ifEmpty { "Legado Request" }, enginePackage.ifEmpty { "System" }, "CANCELLED", duration, "客户端主动断开连接 (Broken pipe)", null)
             } else {
                 val stackTrace = android.util.Log.getStackTraceString(e)
@@ -571,10 +634,17 @@ class TtsServerService : Service() {
         }
     }
 
+    private data class SingleAttemptResult(
+        val wavBytes: ByteArray?,
+        val error: String?,
+        val timedOut: Boolean = false
+    )
+
     private suspend fun handleSynthesizeFailure(
         tempFile: File?,
-        errorMsg: String
-    ): Pair<ByteArray?, String?> {
+        errorMsg: String,
+        targetEnginePackage: String
+    ): Pair<Boolean, String> {
         // 1. 尝试删除孤儿临时文件
         if (tempFile != null && tempFile.exists()) {
             try { tempFile.delete() } catch (e: Throwable) {}
@@ -583,10 +653,11 @@ class TtsServerService : Service() {
         // 2. 连续失败计数自增
         val failures = consecutiveFailureCount.incrementAndGet()
         var finalErrorMsg = errorMsg
+        var didReset = false
 
         // 3. 当连续失败达到 3 次时，在 Main 线程主动 shutdown 并清空引擎实例
         if (failures >= 3) {
-            val currentPkg = activeEnginePackage ?: ""
+            val currentPkg = targetEnginePackage.ifBlank { requestedEnginePackage ?: activeEnginePackage ?: "" }
             withContext(Dispatchers.Main) {
                 try {
                     activeTts?.shutdown()
@@ -595,6 +666,8 @@ class TtsServerService : Service() {
                 }
                 activeTts = null
                 activeEnginePackage = null
+                requestedEnginePackage = null
+                fallbackRetryAfterMs = 0L
 
                 // 立即尝试重新构建 TTS 实例，避免后续排队请求遇到 null 而触发连续跳段
                 if (currentPkg.isNotBlank()) {
@@ -606,11 +679,59 @@ class TtsServerService : Service() {
                 }
             }
             consecutiveFailureCount.set(0)
+            didReset = true
             finalErrorMsg += " [检测到引擎连续 3 次合成失败，已自动重置并重新构建 TTS 引擎实例]"
             android.util.Log.w("TtsServerService", finalErrorMsg)
         }
 
-        return Pair(null, finalErrorMsg)
+        return Pair(didReset, finalErrorMsg)
+    }
+
+    private suspend fun synthesizeChunkWithRetry(
+        chunk: String,
+        rate: Float,
+        pitch: Float,
+        enginePackage: String
+    ): Pair<ByteArray?, String?> {
+        val first = performSingleSynthesis(chunk, rate, pitch, enginePackage)
+        if (first.wavBytes != null && TtsSynthesisHelper.isValidWav(first.wavBytes)) {
+            return Pair(first.wavBytes, null)
+        }
+
+        // 若单次 10s 超时且分片较长，重试时切得更细避免再次超时跳段
+        delay(if (first.timedOut) 500 else 250)
+        if (first.timedOut && chunk.length > 80) {
+            val smallerLen = (chunk.length / 2).coerceIn(40, 80)
+            val subChunks = TtsSynthesisHelper.splitTextForSynthesis(chunk, maxChunkLength = smallerLen)
+            if (subChunks.size > 1) {
+                val subWavs = mutableListOf<ByteArray>()
+                var subError: String? = null
+                var allOk = true
+                for (sub in subChunks) {
+                    val subRes = performSingleSynthesis(sub, rate, pitch, enginePackage)
+                    if (subRes.wavBytes != null && TtsSynthesisHelper.isValidWav(subRes.wavBytes)) {
+                        subWavs.add(subRes.wavBytes)
+                    } else {
+                        subError = subRes.error
+                        allOk = false
+                        break
+                    }
+                }
+                if (allOk) {
+                    val mergedSub = TtsSynthesisHelper.mergeWavChunks(subWavs)
+                    if (mergedSub != null && TtsSynthesisHelper.isValidWav(mergedSub)) {
+                        return Pair(mergedSub, null)
+                    }
+                }
+                return Pair(null, subError ?: first.error)
+            }
+        }
+
+        val second = performSingleSynthesis(chunk, rate, pitch, enginePackage)
+        if (second.wavBytes != null && TtsSynthesisHelper.isValidWav(second.wavBytes)) {
+            return Pair(second.wavBytes, null)
+        }
+        return Pair(null, second.error ?: first.error)
     }
 
     private suspend fun synthesizeText(
@@ -625,28 +746,41 @@ class TtsServerService : Service() {
         }
 
         val chunkWavs = mutableListOf<ByteArray>()
+        var hasResetAndRetried = false
         for (chunk in chunks) {
-            var synthesizedChunk: ByteArray? = null
-            var lastError: String? = null
-            for (attempt in 1..2) {
-                val (wavBytes, err) = performSingleSynthesis(chunk, rate, pitch, enginePackage)
-                if (wavBytes != null && TtsSynthesisHelper.isValidWav(wavBytes)) {
-                    synthesizedChunk = wavBytes
-                    break
-                }
-                lastError = err
-                if (attempt == 1) {
-                    delay(200)
-                }
-            }
+            var (synthesizedChunk, lastError) = synthesizeChunkWithRetry(chunk, rate, pitch, enginePackage)
             if (synthesizedChunk == null) {
-                return handleSynthesizeFailure(null, lastError ?: "Synthesized audio missing or invalid after retry")
+                val (didReset, failureMsg) = handleSynthesizeFailure(
+                    tempFile = null,
+                    errorMsg = lastError ?: "Synthesized audio missing or invalid after retry",
+                    targetEnginePackage = enginePackage
+                )
+                // 若刚好在第 3 次失败触发了引擎重置，立即用新引擎补救重试一次当前段，避免丢段
+                if (didReset && !hasResetAndRetried) {
+                    hasResetAndRetried = true
+                    delay(250)
+                    val retryAfterReset = performSingleSynthesis(chunk, rate, pitch, enginePackage)
+                    if (retryAfterReset.wavBytes != null && TtsSynthesisHelper.isValidWav(retryAfterReset.wavBytes)) {
+                        synthesizedChunk = retryAfterReset.wavBytes
+                    } else {
+                        return Pair(null, failureMsg + " | 重置后补救失败: ${retryAfterReset.error}")
+                    }
+                } else {
+                    return Pair(null, failureMsg)
+                }
             }
             chunkWavs.add(synthesizedChunk)
         }
 
         val merged = TtsSynthesisHelper.mergeWavChunks(chunkWavs)
-            ?: return handleSynthesizeFailure(null, "Failed to merge synthesized WAV chunks (${chunkWavs.size} parts)")
+        if (merged == null) {
+            val (_, failureMsg) = handleSynthesizeFailure(
+                tempFile = null,
+                errorMsg = "Failed to merge synthesized WAV chunks (${chunkWavs.size} parts)",
+                targetEnginePackage = enginePackage
+            )
+            return Pair(null, failureMsg)
+        }
 
         consecutiveFailureCount.set(0)
         return Pair(merged, null)
@@ -657,7 +791,7 @@ class TtsServerService : Service() {
         rate: Float,
         pitch: Float,
         enginePackage: String
-    ): Pair<ByteArray?, String?> {
+    ): SingleAttemptResult {
         var errorDetails: String? = null
 
         val tts = try {
@@ -668,16 +802,18 @@ class TtsServerService : Service() {
         }
 
         if (tts == null) {
-            return Pair(null, errorDetails ?: "TTS engine initialization failed for package '$enginePackage'")
+            return SingleAttemptResult(null, errorDetails ?: "TTS engine initialization failed for package '$enginePackage'")
         }
 
-        val utteranceId = "tts_" + System.currentTimeMillis() + "_" + (1000..9999).random()
+        val utteranceId = "tts_" + System.currentTimeMillis() + "_" + utteranceSeq.incrementAndGet()
         val tempFile = File(cacheDir, "$utteranceId.wav")
         if (tempFile.exists()) {
             try { tempFile.delete() } catch (e: Throwable) {}
         }
         val deferredResult = CompletableDeferred<Boolean>()
         pendingUtterances[utteranceId] = deferredResult
+        var synthStarted = false
+        var synthCompleted = false
 
         try {
             val bundle = Bundle()
@@ -732,14 +868,18 @@ class TtsServerService : Service() {
             }
 
             if (synthResult == TextToSpeech.ERROR) {
-                return Pair(null, errorDetails ?: "TextToSpeech.ERROR returned from synthesizeToFile")
+                synthCompleted = true
+                return SingleAttemptResult(null, errorDetails ?: "TextToSpeech.ERROR returned from synthesizeToFile")
             }
+            synthStarted = true
 
             // 单次合成严格遵守 10 秒超时上限；超时未收到 onDone 必须中止并拒绝返回残缺文件
             val waitResult = try {
-                withTimeoutOrNull(10000) {
+                withTimeoutOrNull(PER_UTTERANCE_TIMEOUT_MS) {
                     deferredResult.await()
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 if (errorDetails == null) {
                     errorDetails = "deferredResult await exception: ${e.javaClass.name}: ${e.message}"
@@ -748,18 +888,30 @@ class TtsServerService : Service() {
             }
 
             if (waitResult == null) {
-                withContext(Dispatchers.Main) {
+                withContext(NonCancellable + Dispatchers.Main) {
                     try {
                         tts.stop()
                     } catch (e: Throwable) {
                         e.printStackTrace()
                     }
                 }
-                return Pair(null, errorDetails ?: "UtteranceListener timeout (10s), tts.stop() invoked")
+                // 短暂等待底层引擎触发 onStop 完成中止，避免立即重试与上一句冲突
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(400) {
+                        try { deferredResult.await() } catch (_: Throwable) {}
+                    }
+                }
+                synthCompleted = true
+                return SingleAttemptResult(
+                    wavBytes = null,
+                    error = errorDetails ?: "UtteranceListener timeout (10s), tts.stop() invoked",
+                    timedOut = true
+                )
             }
 
+            synthCompleted = true
             if (waitResult == false) {
-                return Pair(null, errorDetails ?: "TTS engine returned onError/onStop callback for utterance")
+                return SingleAttemptResult(null, errorDetails ?: "TTS engine returned onError/onStop callback for utterance")
             }
 
             // 收到明确的 onDone 回调后，若文件处于落盘临界状态，最多轮询等待 300ms
@@ -775,16 +927,29 @@ class TtsServerService : Service() {
             }
 
             if (!fileValid) {
-                return Pair(null, errorDetails ?: "Synthesized audio file missing or empty (<=44 bytes)")
+                return SingleAttemptResult(null, errorDetails ?: "Synthesized audio file missing or empty (<=44 bytes)")
             }
 
             val bytes = tempFile.readBytes()
             return if (TtsSynthesisHelper.isValidWav(bytes)) {
-                Pair(bytes, null)
+                SingleAttemptResult(bytes, null)
             } else {
-                Pair(null, errorDetails ?: "Synthesized WAV header or payload invalid (${bytes.size} bytes)")
+                SingleAttemptResult(null, errorDetails ?: "Synthesized WAV header or payload invalid (${bytes.size} bytes)")
             }
         } finally {
+            // 若协程在合成中途被取消（例如客户端断连），必须先停止底层合成任务再释放锁
+            if (synthStarted && !synthCompleted) {
+                withContext(NonCancellable + Dispatchers.Main) {
+                    try {
+                        tts.stop()
+                    } catch (_: Throwable) {}
+                }
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(300) {
+                        try { deferredResult.await() } catch (_: Throwable) {}
+                    }
+                }
+            }
             pendingUtterances.remove(utteranceId)
             try {
                 if (tempFile.exists()) tempFile.delete()
@@ -794,8 +959,14 @@ class TtsServerService : Service() {
 
     private suspend fun getTtsInstance(enginePackage: String): TextToSpeech? = withContext(Dispatchers.Main) {
         try {
-            if (activeTts != null && activeEnginePackage == enginePackage) {
-                return@withContext activeTts
+            if (activeTts != null) {
+                if (activeEnginePackage == enginePackage) {
+                    return@withContext activeTts
+                }
+                // 目标引擎不可用而处于回退模式时，冷却期内直接复用当前默认引擎，避免每段反复销毁重建
+                if (requestedEnginePackage == enginePackage && System.currentTimeMillis() < fallbackRetryAfterMs) {
+                    return@withContext activeTts
+                }
             }
 
             try {
@@ -805,6 +976,8 @@ class TtsServerService : Service() {
             }
             activeTts = null
             activeEnginePackage = null
+            requestedEnginePackage = null
+            fallbackRetryAfterMs = 0L
 
             val deferred = CompletableDeferred<Int>()
             var tts: TextToSpeech? = null
@@ -862,10 +1035,13 @@ class TtsServerService : Service() {
             if (status == TextToSpeech.SUCCESS && tts != null) {
                 setupTtsListener(tts)
                 activeTts = tts
-                activeEnginePackage = if (isFallback) {
-                    try { tts.defaultEngine ?: enginePackage } catch (e: Throwable) { enginePackage }
+                requestedEnginePackage = enginePackage
+                if (isFallback) {
+                    activeEnginePackage = try { tts.defaultEngine ?: enginePackage } catch (e: Throwable) { enginePackage }
+                    fallbackRetryAfterMs = System.currentTimeMillis() + FALLBACK_RETRY_COOLDOWN_MS
                 } else {
-                    enginePackage
+                    activeEnginePackage = enginePackage
+                    fallbackRetryAfterMs = 0L
                 }
                 tts
             } else {

@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,9 +78,22 @@ fun LogsScreen(
     val colors = CouiTheme.colors
 
     var selectedLogForDetail by remember { mutableStateOf<HistoryEntity?>(null) }
+    var hasInitialScrolled by remember { mutableStateOf(false) }
+    val isNearBottom by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val total = layoutInfo.totalItemsCount
+            if (total == 0) true
+            else {
+                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                lastVisible >= total - 2
+            }
+        }
+    }
 
-    LaunchedEffect(history) {
-        if (history.isNotEmpty()) {
+    LaunchedEffect(history.size, history.lastOrNull()?.id) {
+        if (history.isNotEmpty() && (!hasInitialScrolled || isNearBottom)) {
+            hasInitialScrolled = true
             listState.scrollToItem(history.size - 1)
         }
     }

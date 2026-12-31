@@ -16,12 +16,16 @@ data class WavDataInfo(
 
 object TtsSynthesisHelper {
 
-    private val KNOWN_PARAM_KEYS = setOf(
-        "text", "key", "t", "txt", "speakText",
-        "rate", "speed", "speakSpeed", "speechRate", "r", "s",
-        "pitch", "speakPitch", "p",
-        "engine", "e"
+    private val MULTI_CHAR_PARAM_KEYS = setOf(
+        "text", "key", "txt", "speakText",
+        "rate", "speed", "speakSpeed", "speechRate",
+        "pitch", "speakPitch",
+        "engine"
     )
+
+    private val NUMERIC_SINGLE_CHAR_KEYS = setOf("r", "s", "p")
+
+    private val KNOWN_PARAM_KEYS = MULTI_CHAR_PARAM_KEYS + NUMERIC_SINGLE_CHAR_KEYS + setOf("t", "e")
 
     private val CONSECUTIVE_PERCENT_HEX_REGEX = Regex("(?:%[0-9A-Fa-f]{2}){2,}")
 
@@ -40,7 +44,8 @@ object TtsSynthesisHelper {
     fun cleanAndSanitizeText(raw: String): String {
         return raw
             .replace(Regex("[\u200B-\u200D\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]"), "")
-            .replace(Regex("^[\\s\\u3000]+|[\\s\\u3000]+$"), "")
+            .replace('\u3000', ' ')
+            .replace(Regex("[ \\t]{2,}"), " ")
             .trim()
     }
 
@@ -306,16 +311,32 @@ object TtsSynthesisHelper {
             } else if (
                 info.bitsPerSample == 16 &&
                 targetBitsPerSample == 16 &&
-                info.numChannels == targetChannels
+                info.numChannels in 1..2 &&
+                targetChannels in 1..2
             ) {
-                resample16BitPcm(
-                    srcBytes = bytes,
-                    srcOffset = info.dataOffset,
-                    srcSize = info.dataSize,
-                    srcRate = info.sampleRate,
-                    dstRate = targetSampleRate,
-                    channels = targetChannels
-                )
+                val channelMatched = if (info.numChannels == targetChannels) {
+                    bytes.copyOfRange(info.dataOffset, info.dataOffset + info.dataSize)
+                } else {
+                    convert16BitPcmChannels(
+                        srcBytes = bytes,
+                        srcOffset = info.dataOffset,
+                        srcSize = info.dataSize,
+                        srcChannels = info.numChannels,
+                        dstChannels = targetChannels
+                    )
+                }
+                if (info.sampleRate == targetSampleRate) {
+                    channelMatched
+                } else {
+                    resample16BitPcm(
+                        srcBytes = channelMatched,
+                        srcOffset = 0,
+                        srcSize = channelMatched.size,
+                        srcRate = info.sampleRate,
+                        dstRate = targetSampleRate,
+                        channels = targetChannels
+                    )
+                }
             } else {
                 return null
             }
@@ -380,26 +401,94 @@ object TtsSynthesisHelper {
         return dstBuf.array()
     }
 
+    private fun convert16BitPcmChannels(
+        srcBytes: ByteArray,
+        srcOffset: Int,
+        srcSize: Int,
+        srcChannels: Int,
+        dstChannels: Int
+    ): ByteArray {
+        if (srcChannels == dstChannels) {
+            return srcBytes.copyOfRange(srcOffset, srcOffset + srcSize)
+        }
+        val srcFrameSize = srcChannels * 2
+        val frames = srcSize / srcFrameSize
+        val srcBuf = ByteBuffer.wrap(srcBytes, srcOffset, srcSize).order(ByteOrder.LITTLE_ENDIAN)
+        val dstBuf = ByteBuffer.allocate(frames * dstChannels * 2).order(ByteOrder.LITTLE_ENDIAN)
+
+        for (f in 0 until frames) {
+            val base = srcOffset + f * srcFrameSize
+            if (srcChannels == 1 && dstChannels == 2) {
+                val sample = srcBuf.getShort(base)
+                dstBuf.putShort(sample)
+                dstBuf.putShort(sample)
+            } else if (srcChannels == 2 && dstChannels == 1) {
+                val left = srcBuf.getShort(base).toInt()
+                val right = srcBuf.getShort(base + 2).toInt()
+                val mono = ((left + right) / 2).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                dstBuf.putShort(mono.toShort())
+            }
+        }
+        return dstBuf.array()
+    }
+
     /**
-     * Parse form-urlencoded or query string safely even when unencoded '&' appears inside 'text=...'.
+     * Check whether a non-JSON POST body is actually key=value form data rather than plain text
+     * that happens to contain '=' (e.g. "1+1=2" or "力量=100").
      */
-    fun parseQueryParams(query: String?): Map<String, String> {
+    fun looksLikeFormBody(body: String): Boolean {
+        val eqIdx = body.indexOf('=')
+        if (eqIdx <= 0) return false
+        val firstKeyRaw = body.substring(0, eqIdx).trim()
+        val firstKey = try {
+            URLDecoder.decode(firstKeyRaw, "UTF-8").trim()
+        } catch (_: Exception) {
+            firstKeyRaw
+        }
+        return firstKey in KNOWN_PARAM_KEYS
+    }
+
+    private fun decodeParamPart(raw: String, preservePlus: Boolean): String {
+        val prepared = if (preservePlus) raw.replace("+", "%2B") else raw
+        return try {
+            URLDecoder.decode(prepared, "UTF-8")
+        } catch (_: Exception) {
+            raw
+        }
+    }
+
+    /**
+     * Parse form-urlencoded or query string safely even when unencoded '&' or '+' appears inside 'text=...'.
+     */
+    fun parseQueryParams(query: String?, preservePlus: Boolean = false): Map<String, String> {
         if (query.isNullOrEmpty()) return emptyMap()
         val rawSegments = query.split("&")
         val combinedPairs = mutableListOf<String>()
+        val seenKeys = mutableSetOf<String>()
 
         for (seg in rawSegments) {
             val eqIdx = seg.indexOf('=')
             val rawKey = if (eqIdx > 0) seg.substring(0, eqIdx) else null
-            val decodedKey = rawKey?.let {
-                try {
-                    URLDecoder.decode(it, "UTF-8")
-                } catch (_: Exception) {
-                    it
+            val rawValue = if (eqIdx > 0) seg.substring(eqIdx + 1) else null
+            val decodedKey = rawKey?.let { decodeParamPart(it, preservePlus).trim() }
+
+            val isKnownNewParam = when {
+                decodedKey == null -> false
+                decodedKey in MULTI_CHAR_PARAM_KEYS -> true
+                decodedKey in NUMERIC_SINGLE_CHAR_KEYS -> {
+                    val decodedVal = rawValue?.let { decodeParamPart(it, preservePlus).trim() }
+                    decodedVal?.toFloatOrNull() != null
                 }
+                decodedKey == "t" -> "t" !in seenKeys && "text" !in seenKeys && "key" !in seenKeys && "txt" !in seenKeys && "speakText" !in seenKeys
+                decodedKey == "e" -> "e" !in seenKeys && "engine" !in seenKeys
+                else -> false
             }
-            if (combinedPairs.isEmpty() || (decodedKey != null && decodedKey in KNOWN_PARAM_KEYS)) {
+
+            if (combinedPairs.isEmpty() || isKnownNewParam) {
                 combinedPairs.add(seg)
+                if (decodedKey != null && decodedKey in KNOWN_PARAM_KEYS) {
+                    seenKeys.add(decodedKey)
+                }
             } else {
                 // Unencoded '&' belonged to the previous parameter's value (e.g. Legado java.encodeURI)
                 combinedPairs[combinedPairs.lastIndex] = combinedPairs.last() + "&" + seg
@@ -412,16 +501,8 @@ object TtsSynthesisHelper {
             if (idx > 0) {
                 val rawKey = pair.substring(0, idx)
                 val rawValue = pair.substring(idx + 1)
-                val key = try {
-                    URLDecoder.decode(rawKey, "UTF-8")
-                } catch (_: Exception) {
-                    rawKey
-                }
-                val value = try {
-                    URLDecoder.decode(rawValue, "UTF-8")
-                } catch (_: Exception) {
-                    rawValue
-                }
+                val key = decodeParamPart(rawKey, preservePlus).trim()
+                val value = decodeParamPart(rawValue, preservePlus)
                 params[key] = value
             }
         }

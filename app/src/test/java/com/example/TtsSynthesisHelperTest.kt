@@ -11,8 +11,12 @@ import java.nio.ByteOrder
 
 class TtsSynthesisHelperTest {
 
-    private fun buildPcmWav(sampleRate: Int, pcmData: ByteArray, declaredDataSize: Int = pcmData.size): ByteArray {
-        val channels = 1
+    private fun buildPcmWav(
+        sampleRate: Int,
+        pcmData: ByteArray,
+        declaredDataSize: Int = pcmData.size,
+        channels: Int = 1
+    ): ByteArray {
         val bitsPerSample = 16
         val blockAlign = channels * (bitsPerSample / 8)
         val byteRate = sampleRate * blockAlign
@@ -100,5 +104,54 @@ class TtsSynthesisHelperTest {
         )
         assertEquals("准确率99%以上", TtsSynthesisHelper.decodeIfStillUrlEncoded("准确率99%以上"))
         assertEquals("1+1=2", TtsSynthesisHelper.decodeIfStillUrlEncoded("1+1=2"))
+    }
+
+    @Test
+    fun cleanAndSanitizeText_normalizesInteriorFullWidthSpaces() {
+        assertEquals(
+            "第一段 第二段",
+            TtsSynthesisHelper.cleanAndSanitizeText("\u200B\u3000第一段\u3000\u3000第二段\uFEFF\u3000")
+        )
+    }
+
+    @Test
+    fun looksLikeFormBody_distinguishesPlainTextWithEquals() {
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("text=你好"))
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("rate=1.2&text=你好"))
+        assertFalse(TtsSynthesisHelper.looksLikeFormBody("1+1=2"))
+        assertFalse(TtsSynthesisHelper.looksLikeFormBody("力量=100，敏捷=80"))
+    }
+
+    @Test
+    fun parseQueryParams_preservePlusAndIgnoreNonNumericSingleLetterKeys() {
+        val parsed = TtsSynthesisHelper.parseQueryParams(
+            "text=A+B&s=abc&r=xyz&rate=1.5&pitch=1.1",
+            preservePlus = true
+        )
+        assertEquals("A+B&s=abc&r=xyz", parsed["text"])
+        assertEquals("1.5", parsed["rate"])
+        assertEquals("1.1", parsed["pitch"])
+
+        val shortParams = TtsSynthesisHelper.parseQueryParams(
+            "t=你好&r=1.2&p=0.9&e=com.demo.tts",
+            preservePlus = true
+        )
+        assertEquals("你好", shortParams["t"])
+        assertEquals("1.2", shortParams["r"])
+        assertEquals("0.9", shortParams["p"])
+        assertEquals("com.demo.tts", shortParams["e"])
+    }
+
+    @Test
+    fun mergeWavChunks_mergesMonoAndStereo16BitPcm() {
+        val monoWav = buildPcmWav(16000, ByteArray(8) { 10 }, channels = 1)
+        val stereoWav = buildPcmWav(16000, ByteArray(16) { 20 }, channels = 2)
+        val merged = TtsSynthesisHelper.mergeWavChunks(listOf(monoWav, stereoWav))
+        assertNotNull(merged)
+        assertTrue(TtsSynthesisHelper.isValidWav(merged!!))
+        val info = TtsSynthesisHelper.parseWavInfo(merged)
+        assertNotNull(info)
+        assertEquals(1, info!!.numChannels)
+        assertEquals(16, info.dataSize)
     }
 }

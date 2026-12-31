@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 object WebDavHelper {
@@ -18,12 +19,21 @@ object WebDavHelper {
 
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
+    private fun encodePathSegment(segment: String): String {
+        return URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+    }
+
     private fun getFolderUrl(url: String, dirName: String): String {
         var base = if (url.endsWith("/")) url else "$url/"
         if (dirName.isNotBlank()) {
-            val cleanDirName = dirName.trim().removePrefix("/").removeSuffix("/")
-            if (cleanDirName.isNotEmpty()) {
-                base = "$base$cleanDirName/"
+            val encodedSegments = dirName.trim()
+                .removePrefix("/")
+                .removeSuffix("/")
+                .split("/")
+                .filter { it.isNotBlank() }
+                .joinToString("/") { encodePathSegment(it) }
+            if (encodedSegments.isNotEmpty()) {
+                base = "$base$encodedSegments/"
             }
         }
         return base
@@ -49,11 +59,12 @@ object WebDavHelper {
 
             for (part in parts) {
                 if (part.isBlank()) continue
-                currentPath = if (currentPath.isEmpty()) part else "$currentPath/$part"
-                
+                val encodedPart = encodePathSegment(part)
+                currentPath = if (currentPath.isEmpty()) encodedPart else "$currentPath/$encodedPart"
+
                 val baseUrl = if (url.endsWith("/")) url else "$url/"
                 val folderUrl = "$baseUrl$currentPath"
-                
+
                 val request = Request.Builder()
                     .url(folderUrl)
                     .method("MKCOL", null)
@@ -62,8 +73,11 @@ object WebDavHelper {
 
                 client.newCall(request).execute().use { response ->
                     // 201: Created, 405: Already exists, 409: Conflict (already exists on some servers), 200/204: Success
-                    if (response.isSuccessful || response.code == 201 || response.code == 405 || response.code == 409 || response.code == 200) {
-                        // Success for this level
+                    val ok = response.isSuccessful || response.code == 201 || response.code == 405 || response.code == 409 || response.code == 200
+                    if (!ok) {
+                        return@withContext Result.failure(
+                            Exception("创建同步目录失败，服务器返回状态码: ${response.code}")
+                        )
                     }
                 }
             }
@@ -124,11 +138,17 @@ object WebDavHelper {
 
             // Automatically make sure the directory exists
             if (dirName.isNotBlank()) {
-                createDirectory(url, username, password, dirName)
+                val dirResult = createDirectory(url, username, password, dirName)
+                if (dirResult.isFailure) {
+                    return@withContext dirResult
+                }
             }
 
             val folderUrl = getFolderUrl(url, dirName)
-            val targetUrl = folderUrl + fileName
+            val encodedFileName = fileName.trim().removePrefix("/").split("/")
+                .filter { it.isNotBlank() }
+                .joinToString("/") { encodePathSegment(it) }
+            val targetUrl = folderUrl + encodedFileName
             val credential = Credentials.basic(username, password)
             val body = content.toRequestBody(JSON_MEDIA_TYPE)
 
@@ -156,7 +176,10 @@ object WebDavHelper {
                 return@withContext Result.failure(Exception("WebDav 服务器地址不能为空"))
             }
             val folderUrl = getFolderUrl(url, dirName)
-            val targetUrl = folderUrl + fileName
+            val encodedFileName = fileName.trim().removePrefix("/").split("/")
+                .filter { it.isNotBlank() }
+                .joinToString("/") { encodePathSegment(it) }
+            val targetUrl = folderUrl + encodedFileName
             val credential = Credentials.basic(username, password)
 
             val request = Request.Builder()

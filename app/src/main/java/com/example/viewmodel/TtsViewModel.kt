@@ -8,11 +8,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import java.net.Inet4Address
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -33,6 +36,7 @@ import com.example.data.toRuleSettingsJsonString
 import com.example.data.toWebDavConfigJsonString
 import com.example.data.parseRuleSettingsFromJson
 import com.example.service.TtsServerService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +48,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 import kotlinx.coroutines.flow.map
 
@@ -111,6 +116,7 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
 
     private var testTts: TextToSpeech? = null
+    private val testPlaySeq = AtomicLong(0L)
 
     init {
         // Initialize default settings and preload polyphonic & default reading tables off the main thread
@@ -200,23 +206,43 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
             appDao.clearAllRuleGroups()
             setupDefaultReferenceRules()
             RuleCache.clear()
+            saveAutoBackupToExternalStorage()
             _toastEvent.emit("已恢复默认规则（重-虫、重-众）")
         }
     }
 
     fun loadEngines(context: Context) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val dummyTts = TextToSpeech(context, null)
-            val list = dummyTts.engines.map { engine ->
-                TtsEngineInfo(packageName = engine.name, label = engine.label)
+        viewModelScope.launch {
+            val appCtx = context.applicationContext
+            val list = withContext(Dispatchers.Main) {
+                val initDeferred = CompletableDeferred<Int>()
+                var dummyTts: TextToSpeech? = null
+                try {
+                    dummyTts = TextToSpeech(appCtx) { status ->
+                        initDeferred.complete(status)
+                    }
+                    withTimeoutOrNull(5000) {
+                        initDeferred.await()
+                    }
+                    dummyTts.engines.map { engine ->
+                        TtsEngineInfo(packageName = engine.name, label = engine.label)
+                    }
+                } catch (_: Exception) {
+                    emptyList()
+                } finally {
+                    try {
+                        dummyTts?.shutdown()
+                    } catch (_: Exception) {
+                    }
+                }
             }
-            dummyTts.shutdown()
             _engines.value = list
 
-            // Update database default engine if current is empty or not in settings
-            val settings = appDao.getSettings() ?: SettingsEntity()
-            if (list.isNotEmpty() && (settings.targetEnginePackage.isEmpty() || list.none { it.packageName == settings.targetEnginePackage })) {
-                appDao.saveSettings(settings.copy(targetEnginePackage = list.first().packageName))
+            withContext(Dispatchers.IO) {
+                val settings = appDao.getSettings() ?: SettingsEntity()
+                if (list.isNotEmpty() && (settings.targetEnginePackage.isEmpty() || list.none { it.packageName == settings.targetEnginePackage })) {
+                    appDao.saveSettings(settings.copy(targetEnginePackage = list.first().packageName))
+                }
             }
         }
     }
@@ -228,22 +254,30 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
     }
 
     fun playTest(context: Context, text: String, enginePackage: String, rate: Float, pitch: Float) {
+        val seq = testPlaySeq.incrementAndGet()
         viewModelScope.launch {
+            stopTest(invalidateSeq = false)
             _isTesting.value = true
-            testTts?.stop()
-            try {
-                testTts?.shutdown()
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            
-            // Apply polyphone rules on the test text with cache!
-            val processedText = TextRuleProcessor.process(text, appDao, context).processedText
 
-            testTts = TextToSpeech(context, { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val tts = testTts
-                    if (tts != null) {
+            // Apply polyphone rules on the test text off the main thread
+            val processedText = withContext(Dispatchers.IO) {
+                TextRuleProcessor.process(text, appDao, context.applicationContext).processedText
+            }
+            if (seq != testPlaySeq.get()) return@launch
+
+            withContext(Dispatchers.Main) {
+                var currentTts: TextToSpeech? = null
+                currentTts = TextToSpeech(context.applicationContext, { status ->
+                    val tts = currentTts
+                    if (seq != testPlaySeq.get() || tts == null) {
+                        try {
+                            tts?.stop()
+                            tts?.shutdown()
+                        } catch (_: Exception) {
+                        }
+                        return@TextToSpeech
+                    }
+                    if (status == TextToSpeech.SUCCESS) {
                         try {
                             val langResult = tts.setLanguage(Locale.SIMPLIFIED_CHINESE)
                             if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -256,63 +290,81 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
                         tts.setPitch(pitch)
                         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                             override fun onStart(utteranceId: String?) {}
-                            
+
                             override fun onDone(utteranceId: String?) {
                                 viewModelScope.launch {
-                                    _isTesting.value = false
-                                    stopTest()
+                                    if (seq == testPlaySeq.get()) {
+                                        stopTest()
+                                    }
                                 }
                             }
-                            
+
                             @Deprecated("Deprecated in Java")
                             override fun onError(utteranceId: String?) {
                                 viewModelScope.launch {
-                                    _isTesting.value = false
-                                    stopTest()
-                                    _toastEvent.emit("播放出错")
+                                    if (seq == testPlaySeq.get()) {
+                                        stopTest()
+                                        _toastEvent.emit("播放出错")
+                                    }
                                 }
                             }
-                            
+
                             override fun onError(utteranceId: String?, errorCode: Int) {
                                 viewModelScope.launch {
-                                    _isTesting.value = false
-                                    stopTest()
-                                    _toastEvent.emit("播放出错: 错误码 $errorCode")
+                                    if (seq == testPlaySeq.get()) {
+                                        stopTest()
+                                        _toastEvent.emit("播放出错: 错误码 $errorCode")
+                                    }
                                 }
                             }
-                            
+
                             override fun onStop(utteranceId: String?, interrupted: Boolean) {
                                 viewModelScope.launch {
-                                    _isTesting.value = false
-                                    stopTest()
+                                    if (seq == testPlaySeq.get()) {
+                                        stopTest()
+                                    }
                                 }
                             }
                         })
-                        tts.speak(processedText, TextToSpeech.QUEUE_FLUSH, null, "test_utterance")
+                        tts.speak(processedText, TextToSpeech.QUEUE_FLUSH, null, "test_utterance_$seq")
+                    } else {
+                        viewModelScope.launch {
+                            if (seq == testPlaySeq.get()) {
+                                stopTest()
+                                _toastEvent.emit("测试初始化失败")
+                            }
+                        }
+                    }
+                }, enginePackage)
+                if (seq != testPlaySeq.get()) {
+                    try {
+                        currentTts.shutdown()
+                    } catch (_: Exception) {
                     }
                 } else {
-                    viewModelScope.launch {
-                        _isTesting.value = false
-                        _toastEvent.emit("测试初始化失败")
-                    }
+                    testTts = currentTts
                 }
-            }, enginePackage)
+            }
         }
     }
 
-    fun stopTest() {
+    fun stopTest(invalidateSeq: Boolean = true) {
+        if (invalidateSeq) {
+            testPlaySeq.incrementAndGet()
+        }
         _isTesting.value = false
-        try {
-            testTts?.stop()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-        try {
-            testTts?.shutdown()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        val tts = testTts
         testTts = null
+        try {
+            tts?.stop()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        try {
+            tts?.shutdown()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     fun clearHistory() {
@@ -391,19 +443,19 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
 
     fun getWifiIpAddress(context: Context): String {
         return try {
-            val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
-            val ipAddress = wifiManager.connectionInfo.ipAddress
-            if (ipAddress == 0) return "127.0.0.1"
-            val ip = String.format(
-                java.util.Locale.US,
-                "%d.%d.%d.%d",
-                ipAddress and 0xff,
-                ipAddress shr 8 and 0xff,
-                ipAddress shr 16 and 0xff,
-                ipAddress shr 24 and 0xff
-            )
-            if (ip == "0.0.0.0") "127.0.0.1" else ip
-        } catch (e: Exception) {
+            val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val network = cm?.activeNetwork
+            val linkProps = if (network != null) cm.getLinkProperties(network) else null
+            val ipv4 = linkProps?.linkAddresses
+                ?.mapNotNull { it.address }
+                ?.firstOrNull { addr -> addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress }
+                ?.hostAddress
+            if (!ipv4.isNullOrBlank() && ipv4 != "0.0.0.0") {
+                ipv4
+            } else {
+                "127.0.0.1"
+            }
+        } catch (_: Exception) {
             "127.0.0.1"
         }
     }
@@ -555,7 +607,7 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
             appDao.clearAllRuleGroups()
             appDao.clearAllRules()
             RuleCache.clear()
-            saveAutoBackupToExternalStorage()
+            clearAutoBackup()
             _toastEvent.emit("所有发音与替换规则已清空")
         }
     }
@@ -1177,6 +1229,21 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
         }
     }
 
+    private suspend fun clearAutoBackup() {
+        withContext(Dispatchers.IO) {
+            try {
+                val prefs = context.getSharedPreferences("tts_persistent_backup", Context.MODE_PRIVATE)
+                prefs.edit().remove("auto_backup_rules").apply()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            LocalBackupStorageHelper.deleteFromTtsDirectory(
+                context = context,
+                fileName = LocalBackupStorageHelper.AUTO_BACKUP_FILE_NAME
+            )
+        }
+    }
+
     private suspend fun tryRestoreFromLocalAutoBackup(): Boolean {
         return withContext(Dispatchers.IO) {
             try {
@@ -1221,7 +1288,7 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
                     e.printStackTrace()
                 }
 
-                // 3. 检查应用专属外部存储
+                // 4. 检查应用专属外部存储
                 try {
                     val extFilesDir = context.getExternalFilesDir(null)
                     if (extFilesDir != null) {
@@ -1241,7 +1308,7 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
                     e.printStackTrace()
                 }
 
-                // 4. 检查 MediaStore 外部下载目录（跨重装保留）
+                // 5. 检查 MediaStore 外部下载目录（跨重装保留）
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     try {
                         val resolver = context.contentResolver
@@ -1275,7 +1342,7 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
                     }
                 }
 
-                // 5. 检查公开 Download 与 Documents 目录
+                // 6. 检查公开 Download 与 Documents 目录
                 val publicDirs = listOfNotNull(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
@@ -1328,41 +1395,47 @@ class TtsViewModel(private val context: Context, private val database: AppDataba
     private suspend fun importBackupPackageInternal(backup: BackupPackage): Boolean {
         return withContext(Dispatchers.IO) {
             try {
-                val rulesStr = backup.rulesJson
-                if (rulesStr.isNotBlank() && rulesStr != "[]") {
-                    val jsonArray = org.json.JSONArray(rulesStr)
-                    appDao.clearAllRules()
-                    appDao.clearAllRuleGroups()
-
-                    for (i in (jsonArray.length() - 1) downTo 0) {
-                        val groupObj = jsonArray.getJSONObject(i)
-                        val groupName = groupObj.getString("groupName")
-                        val groupReplacement = groupObj.optString("groupReplacement", "")
-
-                        val groupId = appDao.insertRuleGroup(RuleGroupEntity(name = groupName, replacement = groupReplacement))
-
-                        val rulesArray = groupObj.optJSONArray("rules") ?: org.json.JSONArray()
-                        for (j in (rulesArray.length() - 1) downTo 0) {
-                            val ruleObj = rulesArray.getJSONObject(j)
-                            val target = ruleObj.getString("target")
-                            val replacement = ruleObj.getString("replacement")
-                            val matchWord = ruleObj.optString("matchWord", "")
-                            val isForwardMatch = ruleObj.optBoolean("isForwardMatch", true)
-                            val isEnabled = ruleObj.optBoolean("isEnabled", true)
-
-                            appDao.insertRule(
-                                RuleEntity(
-                                    groupId = groupId,
-                                    target = target,
-                                    replacement = replacement,
-                                    matchWord = matchWord,
-                                    isForwardMatch = isForwardMatch,
-                                    isEnabled = isEnabled
-                                )
-                            )
-                        }
-                    }
+                val rulesStr = backup.rulesJson.trim()
+                if (rulesStr.isBlank() || rulesStr == "[]") {
+                    return@withContext false
                 }
+                val jsonArray = org.json.JSONArray(rulesStr)
+                if (jsonArray.length() == 0) {
+                    return@withContext false
+                }
+
+                // 先在内存中完整解析并校验所有分组与规则，校验通过后再通过 Room 事务原子替换，避免半途失败清空原规则
+                val groupsWithRules = mutableListOf<Pair<RuleGroupEntity, List<RuleEntity>>>()
+                for (i in (jsonArray.length() - 1) downTo 0) {
+                    val groupObj = jsonArray.getJSONObject(i)
+                    val groupName = groupObj.getString("groupName")
+                    val groupReplacement = groupObj.optString("groupReplacement", "")
+                    val group = RuleGroupEntity(name = groupName, replacement = groupReplacement)
+
+                    val rulesArray = groupObj.optJSONArray("rules") ?: org.json.JSONArray()
+                    val parsedRules = mutableListOf<RuleEntity>()
+                    for (j in (rulesArray.length() - 1) downTo 0) {
+                        val ruleObj = rulesArray.getJSONObject(j)
+                        val target = ruleObj.getString("target")
+                        val replacement = ruleObj.getString("replacement")
+                        val matchWord = ruleObj.optString("matchWord", "")
+                        val isForwardMatch = ruleObj.optBoolean("isForwardMatch", true)
+                        val isEnabled = ruleObj.optBoolean("isEnabled", true)
+                        parsedRules.add(
+                            RuleEntity(
+                                groupId = 0L,
+                                target = target,
+                                replacement = replacement,
+                                matchWord = matchWord,
+                                isForwardMatch = isForwardMatch,
+                                isEnabled = isEnabled
+                            )
+                        )
+                    }
+                    groupsWithRules.add(Pair(group, parsedRules))
+                }
+
+                appDao.replaceAllRuleGroupsAndRules(groupsWithRules)
                 RuleCache.clear()
                 true
             } catch (e: Exception) {

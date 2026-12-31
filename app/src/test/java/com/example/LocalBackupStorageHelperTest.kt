@@ -78,4 +78,35 @@ class LocalBackupStorageHelperTest {
         assertNotNull(readBack)
         assertEquals(manualContent, readBack!!.first)
     }
+
+    @Test
+    fun `deleteFromTtsDirectory removes only target backup file`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val autoContent = """{"version":1,"source":"auto"}"""
+        val manualContent = """{"version":1,"source":"manual"}"""
+
+        assertTrue(
+            LocalBackupStorageHelper.saveToTtsDirectory(
+                context = context,
+                content = autoContent,
+                fileName = LocalBackupStorageHelper.AUTO_BACKUP_FILE_NAME
+            ).isSuccess
+        )
+        assertTrue(
+            LocalBackupStorageHelper.saveToTtsDirectory(
+                context = context,
+                content = manualContent,
+                fileName = LocalBackupStorageHelper.BACKUP_FILE_NAME
+            ).isSuccess
+        )
+
+        LocalBackupStorageHelper.deleteFromTtsDirectory(
+            context = context,
+            fileName = LocalBackupStorageHelper.AUTO_BACKUP_FILE_NAME
+        )
+
+        val internalTtsDir = File(context.filesDir, LocalBackupStorageHelper.TTS_DIR_NAME)
+        val remaining = internalTtsDir.listFiles()?.map { it.name } ?: emptyList()
+        assertEquals(listOf(LocalBackupStorageHelper.BACKUP_FILE_NAME), remaining)
+    }
 }
