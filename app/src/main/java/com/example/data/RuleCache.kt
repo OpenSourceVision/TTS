@@ -17,6 +17,7 @@ object RuleCache {
     fun clear() {
         cache.clear()
         RulePatternCache.clear()
+        TextRuleProcessor.invalidateSnapshot()
     }
 }
 

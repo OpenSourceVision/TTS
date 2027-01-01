@@ -27,10 +27,10 @@ object TtsSynthesisHelper {
 
     private val KNOWN_PARAM_KEYS = MULTI_CHAR_PARAM_KEYS + NUMERIC_SINGLE_CHAR_KEYS + setOf("t", "e")
 
-    private val CONSECUTIVE_PERCENT_HEX_REGEX = Regex("(?:%[0-9A-Fa-f]{2}){2,}")
+    private val URL_ENCODED_MARKER_REGEX = Regex("(?i)(?:%[0-9A-F]{2}){2,}|(?<!\\d)%20")
 
     fun decodeIfStillUrlEncoded(text: String): String {
-        if (!CONSECUTIVE_PERCENT_HEX_REGEX.containsMatchIn(text)) {
+        if (!URL_ENCODED_MARKER_REGEX.containsMatchIn(text)) {
             return text
         }
         return try {
@@ -43,8 +43,10 @@ object TtsSynthesisHelper {
 
     fun cleanAndSanitizeText(raw: String): String {
         return raw
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
             .replace(Regex("[\u200B-\u200D\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]"), "")
-            .replace('\u3000', ' ')
+            .replace(Regex("[\u00A0\u2000-\u200A\u202F\u205F\u3000]"), " ")
             .replace(Regex("[ \\t]{2,}"), " ")
             .trim()
     }

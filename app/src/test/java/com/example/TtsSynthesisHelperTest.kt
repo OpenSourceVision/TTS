@@ -102,7 +102,9 @@ class TtsSynthesisHelperTest {
             "第365章  逃走了",
             TtsSynthesisHelper.decodeIfStillUrlEncoded("%E7%AC%AC365%E7%AB%A0++%E9%80%83%E8%B5%B0%E4%BA%86")
         )
+        assertEquals("Chapter 1", TtsSynthesisHelper.decodeIfStillUrlEncoded("Chapter%201"))
         assertEquals("准确率99%以上", TtsSynthesisHelper.decodeIfStillUrlEncoded("准确率99%以上"))
+        assertEquals("完成率100%20天", TtsSynthesisHelper.decodeIfStillUrlEncoded("完成率100%20天"))
         assertEquals("1+1=2", TtsSynthesisHelper.decodeIfStillUrlEncoded("1+1=2"))
     }
 
@@ -112,6 +114,36 @@ class TtsSynthesisHelperTest {
             "第一段 第二段",
             TtsSynthesisHelper.cleanAndSanitizeText("\u200B\u3000第一段\u3000\u3000第二段\uFEFF\u3000")
         )
+        assertEquals(
+            "A B C\nD E",
+            TtsSynthesisHelper.cleanAndSanitizeText("A\u00A0B\u2002\u2003C\r\nD\u202F\u205FE")
+        )
+        assertEquals(
+            "Hello\nWorld",
+            TtsSynthesisHelper.cleanAndSanitizeText("Hello\rWorld")
+        )
+    }
+
+    @Test
+    fun parseQueryParams_decodesLegadoSpacesAndEncodedPlus() {
+        val chinese = TtsSynthesisHelper.parseQueryParams(
+            "text=%E7%AC%AC365%E7%AB%A0+%E9%80%83%E8%B5%B0%E4%BA%86",
+            preservePlus = false
+        )
+        assertEquals("第365章 逃走了", chinese["text"])
+
+        val ascii = TtsSynthesisHelper.parseQueryParams(
+            "text=Hello+world&rate=1.2",
+            preservePlus = false
+        )
+        assertEquals("Hello world", ascii["text"])
+        assertEquals("1.2", ascii["rate"])
+
+        val math = TtsSynthesisHelper.parseQueryParams(
+            "text=1+%2B+2+%3D+3",
+            preservePlus = false
+        )
+        assertEquals("1 + 2 = 3", math["text"])
     }
 
     @Test

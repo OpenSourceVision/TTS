@@ -12,30 +12,74 @@ data class RuleHit(
     val replacement: String
 )
 
-object TextRuleProcessor {
-    suspend fun process(originalText: String, appDao: AppDao, context: Context): RuleProcessResult {
-        val cached = RuleCache.get(originalText)
-        if (cached != null) {
-            return cached
-        }
+internal data class CompiledRule(
+    val target: String,
+    val replacement: String,
+    val literalOnly: Boolean,
+    val regex: Regex?
+)
 
+object TextRuleProcessor {
+    private val REGEX_META_CHARS = charArrayOf(
+        '\\', '^', '$', '.', '|', '?', '*', '+', '(', ')', '[', ']', '{', '}'
+    )
+
+    @Volatile
+    private var snapshot: List<CompiledRule>? = null
+
+    fun invalidateSnapshot() {
+        snapshot = null
+    }
+
+    internal fun compileRules(rules: List<RuleEntity>): List<CompiledRule> {
+        // 按规则 target 长度降序排序（稳定排序），优先匹配更具体的长字符串，避免短规则提前拦截长规则匹配
+        return rules
+            .asSequence()
+            .filter { it.isEnabled && it.target.isNotEmpty() }
+            .sortedByDescending { it.target.length }
+            .mapNotNull { rule ->
+                val isLiteral = rule.target.none { it in REGEX_META_CHARS }
+                if (isLiteral) {
+                    CompiledRule(
+                        target = rule.target,
+                        replacement = rule.replacement,
+                        literalOnly = true,
+                        regex = null
+                    )
+                } else {
+                    try {
+                        val compiled = RulePatternCache.getOrCompile(rule.target).toRegex()
+                        CompiledRule(
+                            target = rule.target,
+                            replacement = rule.replacement,
+                            literalOnly = false,
+                            regex = compiled
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+            .toList()
+    }
+
+    internal fun applyRules(originalText: String, rules: List<CompiledRule>): RuleProcessResult {
         var processed = originalText
         val hits = mutableListOf<RuleHit>()
-        
-        try {
-            val rules = appDao.getAllRules()
-            // 按规则 target 长度降序排序（稳定排序），优先匹配更具体的长字符串，避免短规则提前拦截长规则匹配
-            val activeRules = rules.filter { it.isEnabled }.sortedByDescending { it.target.length }
-            for (rule in activeRules) {
-                val target = rule.target
-                val replacement = rule.replacement
-                if (target.isEmpty()) continue
+
+        for (rule in rules) {
+            if (rule.literalOnly) {
+                if (processed.contains(rule.target)) {
+                    processed = processed.replace(rule.target, rule.replacement)
+                    hits.add(RuleHit(rule.target, rule.replacement))
+                }
+            } else {
+                val regex = rule.regex ?: continue
                 try {
-                    val regex = RulePatternCache.getOrCompile(target).toRegex()
                     var hit = false
                     val replaced = regex.replace(processed) { matchResult ->
                         hit = true
-                        var res = replacement
+                        var res = rule.replacement
                         if (res.contains('$')) {
                             for (i in matchResult.groupValues.indices.reversed()) {
                                 res = res.replace("$$i", matchResult.groupValues[i])
@@ -44,20 +88,37 @@ object TextRuleProcessor {
                         res
                     }
                     if (hit) {
-                        hits.add(RuleHit(target, replacement))
+                        hits.add(RuleHit(rule.target, rule.replacement))
                         processed = replaced
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
 
-        val result = RuleProcessResult(processedText = processed, hits = hits)
+        return RuleProcessResult(processedText = processed, hits = hits)
+    }
+
+    private suspend fun getOrLoadSnapshot(appDao: AppDao): List<CompiledRule> {
+        snapshot?.let { return it }
+        val loaded = compileRules(appDao.getAllRules())
+        snapshot = loaded
+        return loaded
+    }
+
+    suspend fun process(originalText: String, appDao: AppDao, @Suppress("UNUSED_PARAMETER") context: Context? = null): RuleProcessResult {
+        RuleCache.get(originalText)?.let { return it }
+
+        val result = try {
+            val rules = getOrLoadSnapshot(appDao)
+            applyRules(originalText, rules)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            RuleProcessResult(processedText = originalText, hits = emptyList())
+        }
+
         RuleCache.put(originalText, result)
         return result
     }
 }
-
