@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -193,7 +194,15 @@ class TtsServerService : Service() {
         shouldRunServer = false
         settingsJob?.cancel()
         stopJob?.cancel()
-        stopServerLocked()
+        try {
+            runBlocking {
+                withTimeoutOrNull(2_000L) {
+                    serverMutex.withLock { stopServerLocked() }
+                } ?: stopServerLocked() // 持锁等待超时则兜底直接停止（stopServerLocked 幂等）
+            }
+        } catch (_: Throwable) {
+            try { stopServerLocked() } catch (_: Throwable) {}
+        }
         if (::engineController.isInitialized) {
             engineController.shutdown()
         }

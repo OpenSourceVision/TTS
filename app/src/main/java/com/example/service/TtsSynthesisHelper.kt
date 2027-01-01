@@ -29,6 +29,11 @@ object TtsSynthesisHelper {
 
     private val URL_ENCODED_MARKER_REGEX = Regex("(?i)(?:%[0-9A-F]{2}){2,}|(?<!\\d)%20")
 
+    // 每句朗读都会调用 cleanAndSanitizeText，正则必须预编译为常量，避免热路径上反复构造
+    private val INVISIBLE_CHARS_REGEX = Regex("[\u200B-\u200D\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]")
+    private val UNICODE_SPACES_REGEX = Regex("[\u00A0\u2000-\u200A\u202F\u205F\u3000]")
+    private val MULTI_SPACE_REGEX = Regex("[ \\t]{2,}")
+
     fun decodeIfStillUrlEncoded(text: String): String {
         if (!URL_ENCODED_MARKER_REGEX.containsMatchIn(text)) {
             return text
@@ -45,9 +50,9 @@ object TtsSynthesisHelper {
         return raw
             .replace("\r\n", "\n")
             .replace('\r', '\n')
-            .replace(Regex("[\u200B-\u200D\uFEFF\u0000-\u0008\u000B\u000C\u000E-\u001F]"), "")
-            .replace(Regex("[\u00A0\u2000-\u200A\u202F\u205F\u3000]"), " ")
-            .replace(Regex("[ \\t]{2,}"), " ")
+            .replace(INVISIBLE_CHARS_REGEX, "")
+            .replace(UNICODE_SPACES_REGEX, " ")
+            .replace(MULTI_SPACE_REGEX, " ")
             .trim()
     }
 

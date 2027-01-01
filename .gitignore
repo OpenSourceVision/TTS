@@ -1,18 +1,27 @@
+# Built artifacts
 *.iml
 .gradle
 .kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
 /build
+/app/build
 /captures
 .externalNativeBuild
 .cxx
+
+# Local environment (machine-specific)
+/local.properties
 local.properties
+.idea/
+
+# Secrets & signing credentials — never commit
 .env
-debug.keystore
+google-services.json
+*.jks
+*.keystore
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# Local backups
+_backup_*.zip

@@ -1,6 +1,8 @@
 package com.example.data
 
 import android.content.Context
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class RuleProcessResult(
     val processedText: String,
@@ -26,6 +28,7 @@ object TextRuleProcessor {
 
     @Volatile
     private var snapshot: List<CompiledRule>? = null
+    private val snapshotMutex = Mutex()
 
     fun invalidateSnapshot() {
         snapshot = null
@@ -102,9 +105,9 @@ object TextRuleProcessor {
 
     private suspend fun getOrLoadSnapshot(appDao: AppDao): List<CompiledRule> {
         snapshot?.let { return it }
-        val loaded = compileRules(appDao.getAllRules())
-        snapshot = loaded
-        return loaded
+        return snapshotMutex.withLock {
+            snapshot ?: compileRules(appDao.getAllRules()).also { snapshot = it }
+        }
     }
 
     suspend fun process(originalText: String, appDao: AppDao, @Suppress("UNUSED_PARAMETER") context: Context? = null): RuleProcessResult {

@@ -1,11 +1,12 @@
 package com.example.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import org.json.JSONArray
 import org.json.JSONObject
 
-@Entity(tableName = "history")
+@Entity(tableName = "history", indices = [Index("timestamp")])
 data class HistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val text: String,
@@ -53,4 +54,3 @@ fun List<RuleHit>.toHitsJsonString(): String? {
         null
     }
 }
-

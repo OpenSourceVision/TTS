@@ -44,6 +44,9 @@ class TtsEngineController(
         private const val PER_UTTERANCE_TIMEOUT_MS = 10_000L
         private const val QUEUE_WAIT_TIMEOUT_MS = 60_000L
         private const val EXECUTION_TIMEOUT_MS = 60_000L
+        private const val MAX_EXECUTION_TIMEOUT_MS = 900_000L
+        private const val RESET_RETRY_OVERHEAD_MS = 5_000L
+        private const val MAX_CHUNK_LENGTH = 200
         private const val FALLBACK_RETRY_COOLDOWN_MS = 60_000L
     }
 
@@ -71,15 +74,29 @@ class TtsEngineController(
             if (!acquired) {
                 Pair(null, "Server synthesis queue wait timeout (60s)")
             } else {
-                withTimeoutOrNull(EXECUTION_TIMEOUT_MS) {
+                val executionTimeoutMs = computeExecutionTimeoutMs(text)
+                withTimeoutOrNull(executionTimeoutMs) {
                     synthesizeText(text, rate, pitch, enginePackage)
-                } ?: Pair(null, "Server synthesis execution timeout (60s)")
+                } ?: Pair(null, "Server synthesis execution timeout (${executionTimeoutMs / 1000}s)")
             }
         } finally {
             if (locked) {
                 synthesisMutex.unlock()
             }
         }
+    }
+
+    /**
+     * 多 chunk 合成的总预算必须随 chunk 数线性放大，否则长文本在固定 60s 内必然中途超时，
+     * 已合成完毕的音频会被整体丢弃。每个 chunk 最坏路径 = 首次合成超时 + 间隔后整段重试一次，
+     * 再留一次“引擎重置后补救 + WAV 合并”的余量。
+     */
+    private fun computeExecutionTimeoutMs(text: String): Long {
+        val chunkCount = TtsSynthesisHelper.splitTextForSynthesis(text, maxChunkLength = MAX_CHUNK_LENGTH)
+            .size
+            .coerceAtLeast(1)
+        val budget = (chunkCount * 2 + 1) * PER_UTTERANCE_TIMEOUT_MS + RESET_RETRY_OVERHEAD_MS
+        return budget.coerceAtLeast(EXECUTION_TIMEOUT_MS).coerceAtMost(MAX_EXECUTION_TIMEOUT_MS)
     }
 
     fun shutdown() {
@@ -221,7 +238,7 @@ class TtsEngineController(
         pitch: Float,
         enginePackage: String
     ): Pair<ByteArray?, String?> {
-        val chunks = TtsSynthesisHelper.splitTextForSynthesis(text, maxChunkLength = 200)
+        val chunks = TtsSynthesisHelper.splitTextForSynthesis(text, maxChunkLength = MAX_CHUNK_LENGTH)
         if (chunks.isEmpty()) {
             return Pair(silenceWavProvider(), null)
         }
