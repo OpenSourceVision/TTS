@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-**环境要求**：Android Studio（最新稳定版）、JDK 17+（Gradle 9.3.1）、Android SDK 36
+**环境要求**：Android Studio（最新稳定版）、JDK 25（Gradle Daemon 工具链）、Gradle 9.6.0、AGP 9.5.0、Android SDK 36.1
 
 ```bash
 git clone https://github.com/OpenSourceVision/TTS.git

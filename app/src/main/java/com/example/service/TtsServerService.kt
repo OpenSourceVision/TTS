@@ -67,7 +67,9 @@ class TtsServerService : Service() {
     private val job = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + job)
 
+    @Volatile
     private var ktorServer: ApplicationEngine? = null
+    @Volatile
     private var currentPort: Int = -1
     private val serverMutex = Mutex()
     @Volatile
@@ -194,19 +196,34 @@ class TtsServerService : Service() {
         shouldRunServer = false
         settingsJob?.cancel()
         stopJob?.cancel()
-        try {
-            runBlocking {
-                withTimeoutOrNull(2_000L) {
-                    serverMutex.withLock { stopServerLocked() }
-                } ?: stopServerLocked() // 持锁等待超时则兜底直接停止（stopServerLocked 幂等）
+        job.cancel()
+        val stoppedInLock = try {
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(1_000L) {
+                    serverMutex.withLock {
+                        stopServerLocked(gracePeriodMs = 100, timeoutMs = 500)
+                        true
+                    }
+                } ?: false
             }
         } catch (_: Throwable) {
-            try { stopServerLocked() } catch (_: Throwable) {}
+            false
+        }
+        if (!stoppedInLock) {
+            // 锁被进行中的启动/停止占用时避免主线程再次同步 stop 造成 ANR 与竞态，交由守护线程兜底释放
+            val pendingServer = ktorServer
+            ktorServer = null
+            currentPort = -1
+            _isServerRunning.value = false
+            if (pendingServer != null) {
+                Thread({
+                    try { pendingServer.stop(0, 300) } catch (_: Throwable) {}
+                }, "tts-server-stop").apply { isDaemon = true }.start()
+            }
         }
         if (::engineController.isInitialized) {
             engineController.shutdown()
         }
-        job.cancel()
         super.onDestroy()
     }
 
@@ -295,8 +312,19 @@ class TtsServerService : Service() {
                 }
             }
 
+            if (!shouldRunServer) {
+                _isServerRunning.value = false
+                currentPort = -1
+                return false
+            }
             val server = embeddedServer(CIO, env)
             server.start(wait = false)
+            if (!shouldRunServer) {
+                try { server.stop(0, 300) } catch (_: Throwable) {}
+                _isServerRunning.value = false
+                currentPort = -1
+                return false
+            }
             ktorServer = server
             _isServerRunning.value = true
             true
@@ -308,15 +336,16 @@ class TtsServerService : Service() {
         }
     }
 
-    private fun stopServerLocked() {
-        try {
-            ktorServer?.stop(200, 1000)
-        } catch (e: Throwable) {
-            e.printStackTrace()
-        }
+    private fun stopServerLocked(gracePeriodMs: Long = 200, timeoutMs: Long = 1000) {
+        val server = ktorServer
         ktorServer = null
         currentPort = -1
         _isServerRunning.value = false
+        try {
+            server?.stop(gracePeriodMs, timeoutMs)
+        } catch (e: Throwable) {
+            e.printStackTrace()
+        }
     }
 
     private fun isClientDisconnectException(e: Throwable): Boolean {

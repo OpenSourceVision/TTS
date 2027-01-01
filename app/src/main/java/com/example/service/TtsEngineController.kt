@@ -9,7 +9,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -44,7 +46,7 @@ class TtsEngineController(
         private const val PER_UTTERANCE_TIMEOUT_MS = 10_000L
         private const val QUEUE_WAIT_TIMEOUT_MS = 60_000L
         private const val EXECUTION_TIMEOUT_MS = 60_000L
-        private const val MAX_EXECUTION_TIMEOUT_MS = 900_000L
+        private const val MAX_EXECUTION_TIMEOUT_MS = 180_000L
         private const val RESET_RETRY_OVERHEAD_MS = 5_000L
         private const val MAX_CHUNK_LENGTH = 200
         private const val FALLBACK_RETRY_COOLDOWN_MS = 60_000L
@@ -62,6 +64,12 @@ class TtsEngineController(
         pitch: Float,
         enginePackage: String
     ): Pair<ByteArray?, String?> {
+        // 锁外完成纯文本切分，避免空/纯标点文本占用排队锁，也避免重复切分
+        val chunks = TtsSynthesisHelper.splitTextForSynthesis(text, maxChunkLength = MAX_CHUNK_LENGTH)
+        if (chunks.isEmpty()) {
+            return Pair(silenceWavProvider(), null)
+        }
+
         // 将排队等待锁超时与实际合成超时分开计算；使用 locked 标志避免超时取消竞态导致未释放锁
         var locked = false
         return try {
@@ -74,9 +82,9 @@ class TtsEngineController(
             if (!acquired) {
                 Pair(null, "Server synthesis queue wait timeout (60s)")
             } else {
-                val executionTimeoutMs = computeExecutionTimeoutMs(text)
+                val executionTimeoutMs = computeExecutionTimeoutMs(chunks.size)
                 withTimeoutOrNull(executionTimeoutMs) {
-                    synthesizeText(text, rate, pitch, enginePackage)
+                    synthesizeText(chunks, rate, pitch, enginePackage)
                 } ?: Pair(null, "Server synthesis execution timeout (${executionTimeoutMs / 1000}s)")
             }
         } finally {
@@ -87,15 +95,12 @@ class TtsEngineController(
     }
 
     /**
-     * 多 chunk 合成的总预算必须随 chunk 数线性放大，否则长文本在固定 60s 内必然中途超时，
-     * 已合成完毕的音频会被整体丢弃。每个 chunk 最坏路径 = 首次合成超时 + 间隔后整段重试一次，
-     * 再留一次“引擎重置后补救 + WAV 合并”的余量。
+     * 多 chunk 合成的总预算随 chunk 数线性放大，防止长文本在固定 60s 内中途超时，
+     * 同时将上限收紧为 3 分钟，避免异常长段落长期独占单通道合成锁导致后续队列全部饿死。
      */
-    private fun computeExecutionTimeoutMs(text: String): Long {
-        val chunkCount = TtsSynthesisHelper.splitTextForSynthesis(text, maxChunkLength = MAX_CHUNK_LENGTH)
-            .size
-            .coerceAtLeast(1)
-        val budget = (chunkCount * 2 + 1) * PER_UTTERANCE_TIMEOUT_MS + RESET_RETRY_OVERHEAD_MS
+    private fun computeExecutionTimeoutMs(chunkCount: Int): Long {
+        val safeChunkCount = chunkCount.coerceAtLeast(1)
+        val budget = (safeChunkCount * 2 + 1) * PER_UTTERANCE_TIMEOUT_MS + RESET_RETRY_OVERHEAD_MS
         return budget.coerceAtLeast(EXECUTION_TIMEOUT_MS).coerceAtMost(MAX_EXECUTION_TIMEOUT_MS)
     }
 
@@ -233,12 +238,11 @@ class TtsEngineController(
     }
 
     private suspend fun synthesizeText(
-        text: String,
+        chunks: List<String>,
         rate: Float,
         pitch: Float,
         enginePackage: String
     ): Pair<ByteArray?, String?> {
-        val chunks = TtsSynthesisHelper.splitTextForSynthesis(text, maxChunkLength = MAX_CHUNK_LENGTH)
         if (chunks.isEmpty()) {
             return Pair(silenceWavProvider(), null)
         }
@@ -246,6 +250,7 @@ class TtsEngineController(
         val chunkWavs = mutableListOf<ByteArray>()
         var hasResetAndRetried = false
         for (chunk in chunks) {
+            currentCoroutineContext().ensureActive()
             var (synthesizedChunk, lastError) = synthesizeChunkWithRetry(chunk, rate, pitch, enginePackage)
             if (synthesizedChunk == null) {
                 val (didReset, failureMsg) = handleSynthesizeFailure(

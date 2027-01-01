@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 
 data class RuleProcessResult(
     val processedText: String,
@@ -28,9 +29,11 @@ object TextRuleProcessor {
 
     @Volatile
     private var snapshot: List<CompiledRule>? = null
+    private val snapshotVersion = AtomicLong(0L)
     private val snapshotMutex = Mutex()
 
     fun invalidateSnapshot() {
+        snapshotVersion.incrementAndGet()
         snapshot = null
     }
 
@@ -106,7 +109,13 @@ object TextRuleProcessor {
     private suspend fun getOrLoadSnapshot(appDao: AppDao): List<CompiledRule> {
         snapshot?.let { return it }
         return snapshotMutex.withLock {
-            snapshot ?: compileRules(appDao.getAllRules()).also { snapshot = it }
+            snapshot?.let { return@withLock it }
+            val loadVersion = snapshotVersion.get()
+            val loaded = compileRules(appDao.getAllRules())
+            if (snapshotVersion.get() == loadVersion) {
+                snapshot = loaded
+            }
+            loaded
         }
     }
 
