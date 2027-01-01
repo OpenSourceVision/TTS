@@ -98,10 +98,20 @@ cd TTS
 | 模块 | 选型 |
 |---|---|
 | 语言 / 异步 | 100% Kotlin + Coroutines Flow |
-| UI | Jetpack Compose + Material 3 |
+| UI | Jetpack Compose + COUI（ColorOS 风格组件） |
 | 网络 | Ktor Server CIO（BOM 统一版本） |
 | 存储 | Room + KSP |
 | 可靠性 | 自定义 CrashHandler 全局崩溃捕获 |
+
+## 致谢
+
+本项目的设计与实现站在以下开源项目的肩膀上，在此一并致谢：
+
+- **[COUI](https://costben.github.io/coui17/zh_CN/)**（[Costben/coui17](https://github.com/Costben/coui17) · 上游 [suqi8/coui](https://github.com/suqi8/coui)）— 本项目 UI 完全采用 COUI 的 ColorOS 设计语言，组件规范与交互模式均参考其设计（Apache-2.0）
+- **[Miuix](https://github.com/compose-miuix-ui/miuix)** — COUI 上游所基于的 Compose Multiplatform UI 组件库
+- **[Legado 阅读](https://github.com/gedoor/legado)** — 优秀的开源阅读应用，本项目的接口设计为其 HTTP TTS 扩展而生
+- **[Ktor](https://ktor.io)** / **[Jetpack Compose](https://developer.android.com/jetpack/compose)** / **[Room](https://developer.android.com/training/data-storage/room)** / **[OkHttp](https://square.github.io/okhttp/)** — 核心框架与网络库
+- **[Robolectric](https://robolectric.org)** / **[Roborazzi](https://github.com/takahirom/roborazzi)** — 单元测试与 Compose 截图测试工具
 
 ## 开源许可
 

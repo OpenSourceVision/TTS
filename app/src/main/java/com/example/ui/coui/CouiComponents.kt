@@ -1,3 +1,10 @@
+/*
+ * UI components following the COUI (ColorOS-style) design language.
+ * Reference: https://github.com/Costben/coui17 (docs: https://costben.github.io/coui17/zh_CN/)
+ * Upstream: https://github.com/suqi8/coui (built on Miuix, https://github.com/compose-miuix-ui/miuix)
+ * COUI is released under the Apache-2.0 license. These components are re-implemented
+ * for this project's needs; visual specs and interaction patterns follow COUI's design.
+ */
 package com.example.ui.coui
 
 import androidx.compose.animation.Crossfade
