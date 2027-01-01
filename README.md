@@ -9,6 +9,7 @@
 [![Ktor](https://img.shields.io/badge/Server-Ktor%20CIO-087CFA?logo=ktor&logoColor=white)](https://ktor.io)
 [![UI](https://img.shields.io/badge/UI-Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![CI](https://github.com/OpenSourceVision/TTS/actions/workflows/build-release.yml/badge.svg)](https://github.com/OpenSourceVision/TTS/actions/workflows/build-release.yml)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
 
@@ -102,27 +103,9 @@ cd TTS
 | 存储 | Room + KSP |
 | 可靠性 | 自定义 CrashHandler 全局崩溃捕获 |
 
-## 常见问题
+## 开源许可
 
-<details>
-<summary><b>日志中偶尔出现 Broken pipe？</b></summary>
-
-阅读 App 后台预加载段落时，翻页或切章会主动断开连接。服务将其标记为 `CANCELLED` 并立即释放通道，不影响正在播放的音频。
-</details>
-
-<details>
-<summary><b>朗读卡住或跳段怎么办？</b></summary>
-
-1. 检查阅读 App 的 `concurrentTasks` 是否为 **1**
-2. 服务内置自愈：单句超 10 秒自动打断，连续失败 3 次自动重建引擎
-3. 在「日志」页点击记录查看明细与异常堆栈
-</details>
-
-<details>
-<summary><b>纯标点或空白段落如何处理？</b></summary>
-
-自动返回极短的标准静音 WAV，阅读器平滑过渡，不跳段、不报错。
-</details>
+本项目基于 [MIT License](LICENSE) 开源。
 
 ---
 
