@@ -7,6 +7,7 @@
  */
 package com.example.ui.coui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -14,11 +15,17 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -78,6 +85,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -95,6 +103,26 @@ val CouiCardShape = RoundedCornerShape(18.dp)
 val CouiInnerShape = RoundedCornerShape(12.dp)
 val CouiButtonShape: Shape = CircleShape
 val CouiDialogShape = RoundedCornerShape(24.dp)
+
+@Composable
+private fun Modifier.couiPressScale(
+    interactionSource: MutableInteractionSource,
+    pressedScale: Float = 0.97f
+): Modifier {
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "couiPressScale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
 
 @Composable
 fun CouiLargeHeader(
@@ -161,8 +189,14 @@ fun CouiCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val interactionSource = if (onClick != null) remember { MutableInteractionSource() } else null
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (interactionSource != null) Modifier.couiPressScale(interactionSource, pressedScale = 0.985f)
+                else Modifier
+            ),
         shape = shape,
         color = containerColor,
         tonalElevation = 0.dp,
@@ -173,7 +207,15 @@ fun CouiCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+                .then(
+                    if (onClick != null && interactionSource != null) {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = onClick
+                        )
+                    } else Modifier
+                ),
             content = content
         )
     }
@@ -244,7 +286,7 @@ fun CouiSwitch(
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 23.dp else 3.dp,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
+            dampingRatio = 0.78f,
             stiffness = Spring.StiffnessMedium
         ),
         label = "couiSwitchThumb"
@@ -480,10 +522,12 @@ fun CouiActionButton(
         CouiButtonVariant.TonalPrimary -> colors.onPrimaryContainer
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = CouiButtonShape,
+        interactionSource = interactionSource,
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp,
             pressedElevation = 0.dp,
@@ -496,7 +540,9 @@ fun CouiActionButton(
             disabledContentColor = contentColor.copy(alpha = 0.55f)
         ),
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
-        modifier = modifier.heightIn(min = height)
+        modifier = modifier
+            .couiPressScale(interactionSource, pressedScale = 0.96f)
+            .heightIn(min = height)
     ) {
         if (icon != null) {
             Icon(
@@ -657,7 +703,7 @@ fun CouiSearchBar(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 42.dp)
+            .height(48.dp)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(CircleShape)
             .background(colors.surface, CircleShape)
@@ -676,8 +722,8 @@ fun CouiSearchBar(
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -687,7 +733,10 @@ fun CouiSearchBar(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
-                Box(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
@@ -699,23 +748,37 @@ fun CouiSearchBar(
                     }
                     innerTextField()
                 }
-                if (value.isNotEmpty()) {
-                    Spacer(modifier = Modifier.width(6.dp))
+                AnimatedVisibility(
+                    visible = value.isNotEmpty(),
+                    enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.8f),
+                    exit = fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.8f)
+                ) {
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(colors.surfaceHighlight)
-                            .clickable { onValueChange("") },
+                            .clickable(role = Role.Button) { onValueChange("") },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "清除搜索",
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(13.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceHighlight),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "清除搜索",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
+                }
+                if (value.isEmpty()) {
+                    Spacer(modifier = Modifier.width(14.dp))
                 }
             }
         }
@@ -950,12 +1013,12 @@ fun CouiNavigationBar(
                         spotColor = Color.Black.copy(alpha = if (colors.isDark) 0.20f else 0.11f)
                     ),
                 shape = CircleShape,
-                color = colors.navBar.copy(alpha = if (colors.isDark) 0.94f else 0.97f),
+                color = colors.navBar.copy(alpha = if (colors.isDark) 0.90f else 0.95f),
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
                 border = BorderStroke(
                     width = if (colors.isDark) 0.6.dp else 0.5.dp,
-                    color = if (colors.isDark) colors.cardBorder else Color.Black.copy(alpha = 0.04f)
+                    color = if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
                 )
             ) {
                 BoxWithConstraints(
@@ -1027,15 +1090,17 @@ fun RowScope.CouiNavigationItem(
         label = "couiNavScale"
     )
 
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .weight(1f)
             .fillMaxHeight()
             .minimumInteractiveComponentSize()
             .padding(horizontal = 3.dp, vertical = 5.dp)
+            .couiPressScale(interactionSource, pressedScale = 0.92f)
             .clip(CircleShape)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
                 role = Role.Tab

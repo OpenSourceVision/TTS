@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,6 +53,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -351,7 +353,7 @@ fun RulesScreen(
 
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                                 ) {
                                     IconButton(
                                         onClick = {
@@ -362,9 +364,7 @@ fun RulesScreen(
                                             userModifiedReplacement = false
                                             showRuleDialog = true
                                         },
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .testTag("add_rule_in_group_${group.id}")
+                                        modifier = Modifier.testTag("add_rule_in_group_${group.id}")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
@@ -376,8 +376,7 @@ fun RulesScreen(
 
                                     Box {
                                         IconButton(
-                                            onClick = { showGroupMenu = true },
-                                            modifier = Modifier.size(34.dp)
+                                            onClick = { showGroupMenu = true }
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.MoreHoriz,
@@ -504,7 +503,7 @@ fun RulesScreen(
 
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(0.dp)
                                                 ) {
                                                     CouiSwitch(
                                                         checked = rule.isEnabled,
@@ -520,8 +519,7 @@ fun RulesScreen(
                                                             ruleReplacementInput = rule.replacement
                                                             userModifiedReplacement = true
                                                             showRuleDialog = true
-                                                        },
-                                                        modifier = Modifier.size(32.dp)
+                                                        }
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.Edit,
@@ -532,8 +530,7 @@ fun RulesScreen(
                                                     }
 
                                                     IconButton(
-                                                        onClick = { viewModel.deleteRule(rule.id) },
-                                                        modifier = Modifier.size(32.dp)
+                                                        onClick = { viewModel.deleteRule(rule.id) }
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.DeleteOutline,
@@ -743,17 +740,24 @@ fun RulesScreen(
                             } else null
 
                             if (smartRepl != null) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoFixHigh,
-                                    contentDescription = "自动补齐",
-                                    tint = colors.primary,
+                                Box(
                                     modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable {
+                                        .minimumInteractiveComponentSize()
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable(role = Role.Button) {
                                             ruleReplacementInput = smartRepl
                                             userModifiedReplacement = false
-                                        }
-                                )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoFixHigh,
+                                        contentDescription = "自动补齐",
+                                        tint = colors.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         },
                         modifier = Modifier.testTag("rule_replacement_input")

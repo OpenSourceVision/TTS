@@ -162,6 +162,7 @@ fun LogsScreen(
                 }
             }
         } else {
+            val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -201,7 +202,6 @@ fun LogsScreen(
                         else -> "失败"
                     }
 
-                    val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
                     val formattedTime = timeFormat.format(Date(log.timestamp))
                     val hits = remember(log.hitsJson) { log.parseHits() }
 
