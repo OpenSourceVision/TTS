@@ -10,7 +10,7 @@
 - 🕐 未处理 — 待办，含建议方案
 - 📌 已确认无需修复 — 经核实为误报或预期行为
 
-**最近更新**：2027-01-02（同步至提交 `7fd2265`）
+**最近更新**：2027-01-02（同步至提交 `e2f71ec`）
 
 ---
 
@@ -34,13 +34,13 @@
 | M7 | 中 | 逐句 `setLanguage` IPC 开销 | ✅ 已修复 `c7d9992` |
 | M8 | 中 | 导航栏指示器拖动时逐帧重组 | ✅ 已修复 `7fd2265` |
 | M9 | 中 | Pager 页面切换逐帧重组 | ✅ 已修复 `1747df8` |
-| M10 | 中 | `RulesScreen` `TIME_ASC` / `TIME_DESC` 排序顺序反转 | 🕐 未处理 |
-| M11 | 中 | 清空所有规则后重启 App 会自动从旧备份/默认模板复活 | 🕐 未处理 |
-| M12 | 中 | `TtsPreviewPlayer` 缺初始化超时/空包名保护且硬编码简体中文 | 🕐 未处理 |
-| M13 | 中 | `SettingsScreen` WebDAV 弹窗草稿被无关设置覆盖且备份/恢复未互斥 | 🕐 未处理 |
-| M14 | 中 | `LogsScreen` 静音兜底与已中断日志底部仍显示红色「异常」卡片 | 🕐 未处理 |
+| M10 | 中 | `RulesScreen` `TIME_ASC` / `TIME_DESC` 排序顺序反转 | ✅ 已修复 `16d4628` |
+| M11 | 中 | 清空所有规则后重启 App 会自动从旧备份/默认模板复活 | ✅ 已修复 `16d4628` |
+| M12 | 中 | `TtsPreviewPlayer` 缺初始化超时/空包名保护且硬编码简体中文 | ✅ 已修复 `16d4628` |
+| M13 | 中 | `SettingsScreen` WebDAV 弹窗草稿被无关设置覆盖且备份/恢复未互斥 | ✅ 已修复 `16d4628` |
+| M14 | 中 | `LogsScreen` 静音兜底与已中断日志底部仍显示红色「异常」卡片 | ✅ 已修复 `16d4628` |
 | L1 | 低 | 重复导入生成多条引擎记录（id 漂移） | ✅ 已修复 `7fd2265` |
-| L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | 🕐 未处理（复核未生效） |
+| L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | ✅ 已修复 `16d4628`（复核后二次修复） |
 | L3 | 低 | 外部 HTTP 直传 rate=4.01–5.0 语义重叠 | ⚖️ 维持现状 |
 | L4 | 低 | `POST_NOTIFICATIONS` 未检查授权即请求 | ✅ 已修复 `7fd2265` |
 | L5 | 低 | FileProvider 与 file_paths.xml 未被代码使用 | ✅ 已修复 `7fd2265` |
@@ -57,13 +57,13 @@
 | D4 | 低 | `matchWord` / `isForwardMatch` 死字段（UI 采集、引擎不用） | 🕐 未处理（决策：保留） |
 | D5 | 低 | SettingsEntity 7 个 AI 字段（customGemini* / localModel*）零引用 | 🕐 未处理（决策：保留） |
 | D6 | 低 | 依赖版本提示类 Lint（NewerVersionAvailable ×16 等） | 🕐 未处理（信息性） |
-| L13 | 低 | `looksLikeFormBody` 单行纯数字/小数（如 `s=100`、`e=2.718`）仍误判 | 🕐 未处理 |
-| L14 | 低 | `SettingsScreen` 语言下拉仅 1 项且 `language`/`country`/`useDynamicColor` 零实际消费 | 🕐 未处理 |
-| L15 | 低 | `RulesScreen` 列表项内 O(G×R) 过滤且使用已弃用 `values()` | 🕐 未处理 |
-| L16 | 低 | `CrashHandler` 的 `crash_logs.txt` 无限追加无大小上限 | 🕐 未处理 |
-| L17 | 低 | `SettingsScreen` WebDAV 输入框逐键 `.trim()` 导致跳光标 | 🕐 未处理 |
-| L18 | 低 | `TextRuleProcessor` `$i` 反向替换可链式误替；`cachedSilenceWav` 缺 `@Volatile` | 🕐 未处理 |
-| D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | 🕐 未处理 |
+| L13 | 低 | `looksLikeFormBody` 单行纯数字/小数（如 `s=100`、`e=2.718`）仍误判 | ✅ 已修复 `e2f71ec` |
+| L14 | 低 | `SettingsScreen` 语言下拉仅 1 项且 `language`/`country`/`useDynamicColor` 零实际消费 | ✅ 已修复 `16d4628` |
+| L15 | 低 | `RulesScreen` 列表项内 O(G×R) 过滤且使用已弃用 `values()` | ✅ 已修复 `16d4628` |
+| L16 | 低 | `CrashHandler` 的 `crash_logs.txt` 无限追加无大小上限 | ✅ 已修复 `16d4628` |
+| L17 | 低 | `SettingsScreen` WebDAV 输入框逐键 `.trim()` 导致跳光标 | ✅ 已修复 `16d4628` |
+| L18 | 低 | `TextRuleProcessor` `$i` 反向替换可链式误替；`cachedSilenceWav` 缺 `@Volatile` | ✅ 已修复 `16d4628` |
+| D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
 
 ---
 
@@ -190,7 +190,7 @@
 
 ### M10 `RulesScreen` 时间排序正倒序写反
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`RulesScreen.kt:138–139`（`sortedGroups`）
 - **现象**：`GroupSortOrder.TIME_ASC`（"创建时间正序"）使用 `sortedByDescending { it.id }`，而 `TIME_DESC`（"创建时间倒序"）使用 `sortedBy { it.id }`，两者完全相反。
 - **根因**：`RuleGroupEntity.id` 为自增主键，正序应按 `id` 升序。
@@ -198,7 +198,7 @@
 
 ### M11 清空所有规则后重启 App 会自动复活旧规则
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`TtsViewModel.kt:116–141`（`init`）、`346–356`（`clearAllRules`）
 - **现象**：用户执行「清空所有规则」后，下次冷启动时 `existingGroups.isEmpty()` 为真，`init` 会依次尝试从公共目录旧备份（`Download/TTS/tts_backup.json` 等）、WebDAV 或默认模板（重-虫 / 重-众）重新导入，导致已清空的规则“复活”。
 - **根因**：未区分「首次安装空库」与「用户主动清空」。
@@ -206,7 +206,7 @@
 
 ### M12 `TtsPreviewPlayer` 缺少初始化超时与空引擎保护
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`TtsPreviewPlayer.kt:68–143`（`play`）
 - **现象**：若所选 TTS 引擎初始化挂起不回调，`isTesting` 会一直保持 `true`（UI 按钮卡死在「停止」）；`enginePackage` 为空字符串时直接传给 `TextToSpeech(ctx, listener, "")` 在部分机型会失败；且硬编码 `Locale.SIMPLIFIED_CHINESE`。
 - **根因**：试听播放器未复用 `TtsEngineController` 的超时、回退与语言策略。
@@ -214,7 +214,7 @@
 
 ### M13 `SettingsScreen` WebDAV 弹窗草稿覆盖与操作未互斥
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`SettingsScreen.kt:98–104`（`LaunchedEffect(settings)`）、`369–441`
 - **现象**：打开 WebDAV 弹窗编辑时若其他无关设置（如引擎自动选中、端口/主题）变化，`LaunchedEffect(settings)` 会覆盖用户未保存的草稿；点取消再重开也会残留上次草稿；底部「备份」与「恢复」按钮未互相禁用（可并发点击）。
 - **根因**：弹窗直接复用页面级状态，且 `enabled` 只检查了自身 flag。
@@ -222,7 +222,7 @@
 
 ### M14 `LogsScreen` 静音兜底与已中断日志仍渲染红色异常框
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`LogsScreen.kt:176–194, 308–342`
 - **现象**：纯标点返回静音 WAV 或 `CANCELLED` 切章中断日志，顶部徽章为琥珀色/灰色，但底部 `errorMsg` 卡片仍硬编码 `colors.errorContainer` + `colors.error` + `"异常 · 点击查看"`，视觉上像是严重报错。
 - **根因**：底部信息框未按 `isSilenceFallback` / `isCancelled` 区分样式与标题。
@@ -240,7 +240,7 @@
 
 ### L2 `text/plain` 正文为合法 JSON 对象 → 400
 
-- **状态**：🕐 未处理（原记 ✅ 已修复 `7fd2265`，复核代码未生效）
+- **状态**：✅ 已修复（`16d4628`，复核后二次修复：显式增加 text/plain 分支，跳过 JSON 试探）
 - **位置**：`TtsServerService.kt:457–471`（`handleTtsRequest`）
 - **原描述**：Content-Type 细分后，`text/plain` 不再尝试 JSON 解析，`{"a":1}` 按纯文本朗读；仅 `application/json`（及缺失 / 未知类型保持旧行为兼容）走 JSON 试探。
 - **复核发现**：实际 `when` 分支只显式处理了 `application/x-www-form-urlencoded` 与 `application/json`，**`text/plain` 仍落入 `else` 分支**，第 463 行依然执行 `if (trimmedBody.startsWith("{")) parseJsonObjectIntoParams()`，导致 `Content-Type: text/plain` + 正文 `{"a":1}` 仍因缺少 `text` 键返回 400。
@@ -291,7 +291,7 @@
 
 ### L13 `looksLikeFormBody` 对极短独立赋值句（`s=100`、`e=2.718`）仍误判
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`e2f71ec`）
 - **位置**：`TtsSynthesisHelper.kt:476–482`（`looksLikeFormBody`）
 - **现象**：H2 修复后，`e=mc2`、`s=100，敏捷=80` 已正确识别为纯文本；但独立成段的纯数值/小数赋值（如正文整段只有 `s=100` 或 `e=2.718`）仍命中 `toFloatOrNull() != null` 或 `contains('.')`，被误判为表单导致 `text` 为空 400。
 - **根因**：`text/plain` 或缺失 `Content-Type` 时走启发式，而合法单字母表单参数与极短赋值句在无 `&` 时结构相同。
@@ -299,35 +299,35 @@
 
 ### L14 语言设置下拉与 `useDynamicColor` 无实际消费者
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`，隐藏无实际消费的语言下拉；DB 列保留）
 - **位置**：`SettingsScreen.kt:75–77, 193–224`；`SettingsEntity.kt:17`
 - **现象**：语言下拉仅含「简体中文」1 项，`settings.language` / `settings.country` 未在引擎或 UI 中被读取；`useDynamicColor` 在回退 COUI 后亦零引用（DB 列保留以防迁移成本）。
 - **建议方案**：隐藏无意义的语言下拉入口（或补齐实际语言切换逻辑）；`useDynamicColor` 列保持不删。
 
 ### L15 `RulesScreen` 规则列表项内 O(G×R) 过滤与弃用 API
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`RulesScreen.kt:187, 285–293`
 - **现象**：每个分组卡片在组合阶段都全量扫描 `rulesList`（未先 `remember { rulesList.groupBy { it.groupId } }`）；`GroupSortOrder.values()` 已在 Kotlin 1.9+ 弃用。
 - **建议方案**：外层预分组缓存并改用 `GroupSortOrder.entries`。
 
 ### L16 `CrashHandler` 崩溃日志文件无限追加
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`CrashHandler.kt:72–82`
 - **现象**：`crash_logs.txt` 以追加模式写入，无大小上限或截断轮转，仅在清空全部日志时删除。
 - **建议方案**：写入前检查文件大小（如超过 1MB 时只保留尾部或滚动覆盖）。
 
 ### L17 `SettingsScreen` WebDAV 输入框逐键 `.trim()`
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`SettingsScreen.kt:499, 508, 517, 527, 536`
 - **现象**：`onValueChange` 中直接调用 `.trim()`，输入中途可能导致光标跳动且无法正常输入带空格内容。
 - **建议方案**：改为仅在点击「测试连接」/「保存」时执行 `.trim()`。
 
 ### L18 `TextRuleProcessor` `$i` 链式替换与 `cachedSilenceWav` 可见性
 
-- **状态**：🕐 未处理
+- **状态**：✅ 已修复（`16d4628`）
 - **位置**：`TextRuleProcessor.kt:89–93`；`TtsServerService.kt:86`
 - **现象**：若 `$2` 捕获值中恰好含字面 `"$1"`，倒序 `replace` 会触发二次替换；`cachedSilenceWav` 缺 `@Volatile`（因生成结果确定，实际竞态良性）。
 - **建议方案**：正则替换改为单次 `Regex("""\$(\d+)""").replace(...)`；`cachedSilenceWav` 加 `@Volatile`。
@@ -367,7 +367,8 @@
 
 ### D7 引擎 rate/pitch 逐句 IPC
 
-- **现状**：`setSpeechRate` / `setPitch` 每句调用（`setLanguage` 已缓存）。可仿照 `appliedLanguage` 缓存（仅在值变化时设置），但速率变化频率高、缓存收益有限；引擎重建时需同步重置。
+- **状态**：✅ 已修复（`e2f71ec`）：新增 `appliedRate` / `appliedPitch` 缓存，仅在值变化时调用；引擎重建 / 切换时随 `appliedLanguage` 一并重置。
+- **原登记**：`setSpeechRate` / `setPitch` 每句调用（`setLanguage` 已缓存）。可仿照 `appliedLanguage` 缓存（仅在值变化时设置），但速率变化频率高、缓存收益有限；引擎重建时需同步重置。
 
 ---
 
@@ -395,3 +396,22 @@
 | 外部审计 ③ | 2027-01-02 | 表单误判、导航重组、权限、清理 | `7fd2265` |
 | 外部审计 ④ | 2027-01-01 | 读取并核对 `ISSUES.md` 与实际代码（登记 L2 未生效、L13） | — |
 | 全量自检 ⑤ | 2027-01-01 | 深审 `data/` / `util/` / `ui/` / `TtsPreviewPlayer`（登记 H7、M10–M14、L14–L18） | — |
+| 批量修复 ⑥ | 2027-01-02 | 修复 M10–M14、L2、L13–L18、D7（测试通过） | `16d4628` / `e2f71ec` |
+
+---
+
+## 八、批量修复记录（2027-01-02，提交 `16d4628` / `e2f71ec`）
+
+- **M10**：互换 `TIME_ASC` / `TIME_DESC` 排序方向。
+- **M11**：新增 `user_cleared_rules` SharedPreferences 标记，`clearAllRules` 置位、`init` 检查跳过自动回填。
+- **M12**：试听增加 5 秒初始化看门狗；空包名回退系统默认引擎；语言按文本是否含汉字选择。
+- **M13**：WebDAV 弹窗草稿改为打开时初始化（`LaunchedEffect(showWebdavConfigDialog)`）；备份 / 恢复按钮互斥禁用。
+- **M14**：日志底部信息框按状态区分样式与标题（静音兜底 / 已中断 / 异常）。
+- **L2**：显式 `text/plain` 分支跳过 JSON 试探。
+- **L13**：单字母键（除 `t`）额外要求正文含 `&` 分隔符，独立短赋值句视为正文。
+- **L14**：移除单选项语言下拉及 `LanguageOption` 数据类。
+- **L15**：`rulesByGroup` 预分组缓存消除 O(G×R)；`values()` → `entries`。
+- **L16**：崩溃日志超 1MB 时保留尾部 256KB 再追加。
+- **L17**：输入框不再逐键 trim，改在测试 / 保存时 trim。
+- **L18**：`$N` 改单遍正则替换；`cachedSilenceWav` 加 `@Volatile`。
+- **D7**：新增 `appliedRate` / `appliedPitch` 缓存，减少逐句 IPC。
