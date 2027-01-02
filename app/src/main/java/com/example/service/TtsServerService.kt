@@ -83,6 +83,7 @@ class TtsServerService : Service() {
 
     private val requestSemaphore = Semaphore(4)
     private val historyInsertCounter = AtomicInteger(0)
+    @Volatile
     private var cachedSilenceWav: ByteArray? = null
     private lateinit var engineController: TtsEngineController
 
@@ -457,6 +458,12 @@ class TtsServerService : Service() {
                     when {
                         requestContentType == "application/x-www-form-urlencoded" ->
                             params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = false))
+                        requestContentType == "text/plain" ->
+                            if (TtsSynthesisHelper.looksLikeFormBody(trimmedBody)) {
+                                params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = false))
+                            } else {
+                                params["text"] = trimmedBody
+                            }
                         requestContentType == "application/json" ->
                             if (trimmedBody.startsWith("{")) parseJsonObjectIntoParams() else params["text"] = trimmedBody
                         else -> {

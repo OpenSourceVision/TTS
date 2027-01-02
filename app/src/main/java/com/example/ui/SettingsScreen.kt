@@ -70,12 +70,6 @@ import kotlinx.coroutines.launch
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
-data class LanguageOption(val label: String, val language: String, val country: String)
-
-val languageOptions = listOf(
-    LanguageOption("简体中文", "zh", "CN")
-)
-
 @Composable
 fun SettingsScreen(
     viewModel: TtsViewModel,
@@ -95,12 +89,15 @@ fun SettingsScreen(
     var webdavDir by remember { mutableStateOf(settings.webdavDir) }
     var showWebdavConfigDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(settings) {
-        webdavUrl = settings.webdavUrl
-        webdavUsername = settings.webdavUsername
-        webdavPassword = settings.webdavPassword
-        webdavPath = settings.webdavPath
-        webdavDir = settings.webdavDir
+    // 仅在弹窗打开时从当前设置初始化草稿，避免编辑中无关设置变化覆盖未保存内容
+    LaunchedEffect(showWebdavConfigDialog) {
+        if (showWebdavConfigDialog) {
+            webdavUrl = settings.webdavUrl
+            webdavUsername = settings.webdavUsername
+            webdavPassword = settings.webdavPassword
+            webdavPath = settings.webdavPath
+            webdavDir = settings.webdavDir
+        }
     }
 
     Column(
@@ -190,38 +187,6 @@ fun SettingsScreen(
 
             CouiHairlineDivider(insetStart = 16.dp)
 
-            var langDropdownExpanded by remember { mutableStateOf(false) }
-            val currentOption = languageOptions.find {
-                it.language.lowercase() == settings.language.lowercase() &&
-                    it.country.lowercase() == settings.country.lowercase()
-            } ?: LanguageOption("${settings.language} (${settings.country})", settings.language, settings.country)
-
-            Box(modifier = Modifier.fillMaxWidth()) {
-                CouiRow(
-                    title = "语言",
-                    endValue = currentOption.label,
-                    isDropdown = true,
-                    onClick = { langDropdownExpanded = true }
-                )
-
-                CouiDropdownMenu(
-                    expanded = langDropdownExpanded,
-                    onDismissRequest = { langDropdownExpanded = false }
-                ) {
-                    languageOptions.forEach { option ->
-                        CouiDropdownMenuItem(
-                            text = option.label,
-                            selected = option.language == currentOption.language && option.country == currentOption.country,
-                            onClick = {
-                                viewModel.updateSettings(
-                                    settings.copy(language = option.language, country = option.country)
-                                )
-                                langDropdownExpanded = false
-                            }
-                        )
-                    }
-                }
-            }
         }
 
         // 2. Background / Battery
@@ -373,7 +338,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable(enabled = !syncingBackup) {
+                        .clickable(enabled = !syncingBackup && !syncingRestore) {
                             if (settings.webdavUrl.isBlank()) {
                                 Toast.makeText(context, "请先配置 WebDAV", Toast.LENGTH_SHORT).show()
                                 showWebdavConfigDialog = true
@@ -421,7 +386,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable(enabled = !syncingRestore) {
+                        .clickable(enabled = !syncingBackup && !syncingRestore) {
                             if (settings.webdavUrl.isBlank()) {
                                 Toast.makeText(context, "请先配置 WebDAV", Toast.LENGTH_SHORT).show()
                                 showWebdavConfigDialog = true
@@ -496,7 +461,7 @@ fun SettingsScreen(
                 ) {
                     CouiTextField(
                         value = webdavUrl,
-                        onValueChange = { webdavUrl = it.trim() },
+                        onValueChange = { webdavUrl = it },
                         label = "服务器地址",
                         placeholder = "https://dav.jianguoyun.com/dav/",
                         singleLine = true,
@@ -505,7 +470,7 @@ fun SettingsScreen(
 
                     CouiTextField(
                         value = webdavUsername,
-                        onValueChange = { webdavUsername = it.trim() },
+                        onValueChange = { webdavUsername = it },
                         label = "账号",
                         placeholder = "用户名或邮箱",
                         singleLine = true,
@@ -514,7 +479,7 @@ fun SettingsScreen(
 
                     CouiTextField(
                         value = webdavPassword,
-                        onValueChange = { webdavPassword = it.trim() },
+                        onValueChange = { webdavPassword = it },
                         label = "密码",
                         placeholder = "应用授权密码",
                         singleLine = true,
@@ -524,7 +489,7 @@ fun SettingsScreen(
 
                     CouiTextField(
                         value = webdavDir,
-                        onValueChange = { webdavDir = it.trim() },
+                        onValueChange = { webdavDir = it },
                         label = "目录",
                         placeholder = "TTS",
                         singleLine = true,
@@ -533,7 +498,7 @@ fun SettingsScreen(
 
                     CouiTextField(
                         value = webdavPath,
-                        onValueChange = { webdavPath = it.trim() },
+                        onValueChange = { webdavPath = it },
                         label = "文件名",
                         placeholder = "tts_rules_backup.json",
                         singleLine = true,
@@ -550,7 +515,7 @@ fun SettingsScreen(
                                 return@CouiActionButton
                             }
                             testingConnection = true
-                            viewModel.testWebDavConnection(webdavUrl, webdavUsername, webdavPassword, webdavDir) { result ->
+                            viewModel.testWebDavConnection(webdavUrl.trim(), webdavUsername.trim(), webdavPassword, webdavDir.trim()) { result ->
                                 testingConnection = false
                                 if (result.isSuccess) {
                                     Toast.makeText(context, "连接成功", Toast.LENGTH_SHORT).show()
@@ -586,11 +551,11 @@ fun SettingsScreen(
                     onClick = {
                         viewModel.updateSettings(
                             settings.copy(
-                                webdavUrl = webdavUrl,
-                                webdavUsername = webdavUsername,
+                                webdavUrl = webdavUrl.trim(),
+                                webdavUsername = webdavUsername.trim(),
                                 webdavPassword = webdavPassword,
-                                webdavPath = webdavPath,
-                                webdavDir = webdavDir
+                                webdavPath = webdavPath.trim(),
+                                webdavDir = webdavDir.trim()
                             )
                         )
                         Toast.makeText(context, "已保存", Toast.LENGTH_SHORT).show()

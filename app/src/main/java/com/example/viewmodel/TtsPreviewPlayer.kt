@@ -8,6 +8,7 @@ import com.example.data.TextRuleProcessor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,15 @@ class TtsPreviewPlayer(
             stop(invalidateSeq = false)
             _isTesting.value = true
 
+            // 初始化看门狗：引擎挂起不回调时兜底复位，避免 UI 卡死在「停止」
+            scope.launch {
+                delay(5000)
+                if (seq == playSeq.get() && _isTesting.value) {
+                    stop()
+                    onErrorMessage("测试初始化超时")
+                }
+            }
+
             val processedText = withContext(Dispatchers.IO) {
                 TextRuleProcessor.process(text, appDao).processedText
             }
@@ -67,6 +77,7 @@ class TtsPreviewPlayer(
 
             withContext(Dispatchers.Main) {
                 var currentTts: TextToSpeech? = null
+                // 空包名回退系统默认引擎
                 currentTts = TextToSpeech(context.applicationContext, { status ->
                     val tts = currentTts
                     if (seq != playSeq.get() || tts == null) {
@@ -79,8 +90,15 @@ class TtsPreviewPlayer(
                     }
                     if (status == TextToSpeech.SUCCESS) {
                         try {
-                            val langResult = tts.setLanguage(Locale.SIMPLIFIED_CHINESE)
-                            if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            val targetLang = if (processedText.any { it.code in 0x4E00..0x9FFF }) {
+                                Locale.SIMPLIFIED_CHINESE
+                            } else {
+                                Locale.getDefault()
+                            }
+                            val langResult = tts.setLanguage(targetLang)
+                            if (targetLang == Locale.SIMPLIFIED_CHINESE &&
+                                (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED)
+                            ) {
                                 tts.setLanguage(Locale.CHINESE)
                             }
                         } catch (e: Exception) {
@@ -131,7 +149,7 @@ class TtsPreviewPlayer(
                             }
                         }
                     }
-                }, enginePackage)
+                }, enginePackage.ifBlank { null })
                 if (seq != playSeq.get()) {
                     try {
                         currentTts.shutdown()

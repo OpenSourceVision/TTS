@@ -46,6 +46,8 @@ enum class GroupSortOrder(val label: String) {
     COUNT_ASC("规则数量升序")
 }
 
+private const val PREF_USER_CLEARED_RULES = "user_cleared_rules"
+
 class TtsViewModel(
     // 工厂方法固定传入 applicationContext（随进程存活），ViewModel 持有它不会泄漏 Activity
     @Suppress("StaticFieldLeak") private val context: Context,
@@ -54,6 +56,7 @@ class TtsViewModel(
 
     val appDao = database.appDao()
     private val backupRepo = RuleBackupRepository(context, appDao)
+    private val prefs = context.getSharedPreferences("tts_prefs", Context.MODE_PRIVATE)
     private var autoBackupJob: Job? = null
 
     private val _ruleSortOrder = MutableStateFlow(GroupSortOrder.TIME_ASC)
@@ -114,7 +117,8 @@ class TtsViewModel(
             }
 
             val existingGroups = appDao.getAllRuleGroups()
-            if (existingGroups.isEmpty()) {
+            // 用户主动清空规则后不再自动回填（区分「首次安装空库」与「主动清空」）
+            if (existingGroups.isEmpty() && !prefs.getBoolean(PREF_USER_CLEARED_RULES, false)) {
                 val restoredLocally = backupRepo.restoreFromLocalAutoBackup()
                 if (!restoredLocally) {
                     val settings = appDao.getSettings()
@@ -350,6 +354,7 @@ class TtsViewModel(
             appDao.clearAllRuleGroups()
             appDao.clearAllRules()
             RuleCache.clear()
+            prefs.edit().putBoolean(PREF_USER_CLEARED_RULES, true).apply()
             backupRepo.clearAutoBackup()
             _toastEvent.emit("所有发音与替换规则已清空")
         }

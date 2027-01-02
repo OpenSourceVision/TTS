@@ -113,6 +113,9 @@ fun RulesScreen(
     // Track expanded state for each group (collapsed by default)
     val expandedGroups = remember { mutableStateMapOf<Long, Boolean>() }
 
+    // 按 groupId 预分组缓存，避免列表项内 O(G×R) 重复过滤
+    val rulesByGroup = remember(rulesList) { rulesList.groupBy { it.groupId } }
+
     // Filter groups based on search query
     val filteredGroups = remember(ruleGroupsList, rulesList, searchQuery) {
         if (searchQuery.isBlank()) {
@@ -121,11 +124,9 @@ fun RulesScreen(
             ruleGroupsList.filter { group ->
                 val groupMatches = group.name.contains(searchQuery, ignoreCase = true) ||
                     group.replacement.contains(searchQuery, ignoreCase = true)
-                val hasMatchingRule = rulesList.any { rule ->
-                    rule.groupId == group.id && (
-                        rule.target.contains(searchQuery, ignoreCase = true) ||
-                            rule.replacement.contains(searchQuery, ignoreCase = true)
-                        )
+                val hasMatchingRule = (rulesByGroup[group.id] ?: emptyList()).any { rule ->
+                    rule.target.contains(searchQuery, ignoreCase = true) ||
+                        rule.replacement.contains(searchQuery, ignoreCase = true)
                 }
                 groupMatches || hasMatchingRule
             }
@@ -135,15 +136,15 @@ fun RulesScreen(
     // Sort filtered groups
     val sortedGroups = remember(filteredGroups, rulesList, sortOrder) {
         when (sortOrder) {
-            GroupSortOrder.TIME_ASC -> filteredGroups.sortedByDescending { it.id }
-            GroupSortOrder.TIME_DESC -> filteredGroups.sortedBy { it.id }
+            GroupSortOrder.TIME_ASC -> filteredGroups.sortedBy { it.id }
+            GroupSortOrder.TIME_DESC -> filteredGroups.sortedByDescending { it.id }
             GroupSortOrder.NAME_ASC -> filteredGroups.sortedBy { it.name }
             GroupSortOrder.NAME_DESC -> filteredGroups.sortedByDescending { it.name }
             GroupSortOrder.COUNT_DESC -> filteredGroups.sortedByDescending { g ->
-                rulesList.count { it.groupId == g.id }
+                rulesByGroup[g.id]?.size ?: 0
             }
             GroupSortOrder.COUNT_ASC -> filteredGroups.sortedBy { g ->
-                rulesList.count { it.groupId == g.id }
+                rulesByGroup[g.id]?.size ?: 0
             }
         }
     }
@@ -184,7 +185,7 @@ fun RulesScreen(
                                 expanded = showSortMenu,
                                 onDismissRequest = { showSortMenu = false }
                             ) {
-                                GroupSortOrder.values().forEach { order ->
+                                GroupSortOrder.entries.forEach { order ->
                                     CouiDropdownMenuItem(
                                         text = order.label,
                                         selected = sortOrder == order,
@@ -282,14 +283,12 @@ fun RulesScreen(
                         label = "groupArrow"
                     )
 
-                    val groupRules = rulesList.filter { rule ->
-                        rule.groupId == group.id && (
-                            searchQuery.isBlank() ||
-                                rule.target.contains(searchQuery, ignoreCase = true) ||
-                                rule.replacement.contains(searchQuery, ignoreCase = true) ||
-                                group.name.contains(searchQuery, ignoreCase = true) ||
-                                group.replacement.contains(searchQuery, ignoreCase = true)
-                            )
+                    val groupRules = (rulesByGroup[group.id] ?: emptyList()).filter { rule ->
+                        searchQuery.isBlank() ||
+                            rule.target.contains(searchQuery, ignoreCase = true) ||
+                            rule.replacement.contains(searchQuery, ignoreCase = true) ||
+                            group.name.contains(searchQuery, ignoreCase = true) ||
+                            group.replacement.contains(searchQuery, ignoreCase = true)
                     }
 
                     CouiCard(

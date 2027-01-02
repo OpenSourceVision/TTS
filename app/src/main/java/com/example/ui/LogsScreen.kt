@@ -307,11 +307,17 @@ fun LogsScreen(
 
                             if (!log.errorMsg.isNullOrEmpty()) {
                                 Spacer(modifier = Modifier.height(8.dp))
+                                // 按 status 区分样式与标题：静音兜底 / 已中断不再是红色「异常」
+                                val infoTitle = (when {
+                                    isSilenceFallback -> "静音兜底"
+                                    isCancelled -> "已中断"
+                                    else -> "异常"
+                                }) + " · 点击查看"
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(colors.errorContainer)
+                                        .background(statusContainer)
                                         .padding(10.dp)
                                 ) {
                                     Column {
@@ -319,14 +325,14 @@ fun LogsScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.WarningAmber,
                                                 contentDescription = null,
-                                                tint = colors.error,
+                                                tint = statusColor,
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = "异常 · 点击查看",
+                                                text = infoTitle,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = colors.error,
+                                                color = statusColor,
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                         }

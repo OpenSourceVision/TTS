@@ -82,16 +82,22 @@ object TextRuleProcessor {
             } else {
                 val regex = rule.regex ?: continue
                 try {
-                    var hit = false
-                    val replaced = regex.replace(processed) { matchResult ->
-                        hit = true
-                        var res = rule.replacement
-                        if (res.contains('$')) {
-                            for (i in matchResult.groupValues.indices.reversed()) {
-                                res = res.replace("$$i", matchResult.groupValues[i])
+                        var hit = false
+                        val replaced = regex.replace(processed) { matchResult ->
+                            hit = true
+                            var res = rule.replacement
+                            if (res.contains('$')) {
+                                // 单遍替换 $N，避免捕获值中含字面 "$1" 时的链式误替换
+                                res = Regex("\\$(\\d+)").replace(res) { m ->
+                                    val idx = m.groupValues[1].toIntOrNull()
+                                    if (idx != null && idx < matchResult.groupValues.size) {
+                                        matchResult.groupValues[idx]
+                                    } else {
+                                        m.value
+                                    }
+                                }
                             }
-                        }
-                        res
+                            res
                     }
                     if (hit) {
                         hits.add(RuleHit(rule.target, rule.replacement))
