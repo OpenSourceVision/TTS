@@ -1,6 +1,6 @@
 <div align="center">
 
-# TTS 
+# TTS
 
 将 Android 本地及第三方 TTS 语音引擎转换为标准 HTTP 音频接口，为阅读类应用提供稳定可靠的本地朗读服务。
 
@@ -29,14 +29,14 @@
 
 - **高性能转发** — Ktor CIO 引擎承载 HTTP 服务，Room Flow 内存快照消除高频 SQLite 查询
 - **智能防跳段** — 不可见字符自动清洗；纯标点/空白段落返回静音 WAV，杜绝 `ContentType not match` 跳段
-- **引擎自愈** — 单句合成 10 秒超时自动打断；连续 3 次失败自动重建 TTS 引擎实例
+- **引擎自愈** — 单句合成 10 秒超时自动打断，长文本预算按分段数自动放大（上限 3 分钟）；连续 3 次失败自动重建 TTS 引擎实例
 - **断连识别** — 阅读 App 预加载取消（`Broken pipe`）标记为 `CANCELLED`，不计入失败、立即释放通道
 - **发音规则** — 字面量与正则替换（长词优先），支持捕获组引用，规则快照 + LRU 结果缓存
 - **后台保活** — 前台服务 + 电池优化白名单，锁屏长效稳定朗读
 
 ## 快速开始
 
-**环境要求**：Android Studio（最新稳定版）、JDK 25（Gradle Daemon 工具链）、Gradle 9.6.0、AGP 9.5.0、Android SDK 36.1
+**环境要求**：Android Studio（最新稳定版）、JDK 25（Gradle Daemon 工具链）、Gradle 9.6.0、AGP 9.5.3、Android SDK 36.1
 
 ```bash
 git clone https://github.com/OpenSourceVision/TTS.git
