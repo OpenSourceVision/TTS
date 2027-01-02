@@ -15,14 +15,6 @@
 
 ---
 
-## 特性
-
-- **单通道串行合成** — 单句 10 秒超时打断、连续 3 次失败自动重建引擎、客户端断连即释放
-- **防跳段** — 清洗不可见字符，纯标点 / 空白段落返回静音 WAV
-- **发音规则** — 字面量 + 正则替换（长词优先）、捕获组引用、快照 + LRU 缓存
-- **高性能与保活** — Ktor CIO + Room Flow 内存快照，前台服务 + 电池优化白名单
-- **长文本友好** — 超时预算按分段数自动放大（上限 3 分钟），WAV 无缝拼接
-
 ## 界面预览
 
 | 控制台 | 实时日志 | 发音规则 | 系统设置 |
@@ -31,17 +23,13 @@
 
 ---
 
-## 快速开始
+## 特性
 
-环境：Android Studio（最新稳定版）、JDK 25（Gradle Daemon 工具链）、Gradle 9.6.0、AGP 9.5.3、Android SDK 36.1
-
-```bash
-git clone https://github.com/OpenSourceVision/TTS.git
-cd TTS
-./gradlew :app:assembleDebug      # Windows 使用 gradlew.bat
-```
-
-也可在 GitHub Actions（`Android CI & Release` 工作流）手动触发，自动构建签名 Release。
+- **单通道串行合成** — 单句 10 秒超时打断、连续 3 次失败自动重建引擎、客户端断连即释放
+- **防跳段** — 清洗不可见字符，纯标点 / 空白段落返回静音 WAV
+- **发音规则** — 字面量 + 正则替换（长词优先）、捕获组引用、快照 + LRU 缓存
+- **高性能与保活** — Ktor CIO + Room Flow 内存快照，前台服务 + 电池优化白名单
+- **长文本友好** — 超时预算按分段数自动放大（上限 3 分钟），WAV 无缝拼接
 
 ---
 
@@ -99,6 +87,20 @@ cd TTS
 | TTS 引擎 | MultiTTS | 离线多音源（闭源，经作者分发渠道获取） |
 | TTS 引擎 | [CloneTTS](https://github.com/sipeter/CloneTTS) | 离线音色克隆 |
 | TTS 引擎 | [TalkifyTTS](https://github.com/LonePheasantWarrior/TalkifyTTS) | 云端大模型 TTS，支持 ChatGPT / Gemini / 豆包 / 微软等 |
+
+---
+
+## 快速开始
+
+环境：Android Studio（最新稳定版）、JDK 25（Gradle Daemon 工具链）、Gradle 9.6.0、AGP 9.5.3、Android SDK 36.1
+
+```bash
+git clone https://github.com/OpenSourceVision/TTS.git
+cd TTS
+./gradlew :app:assembleDebug      # Windows 使用 gradlew.bat
+```
+
+也可在 GitHub Actions（`Android CI & Release` 工作流）手动触发，自动构建签名 Release。
 
 ---
 
