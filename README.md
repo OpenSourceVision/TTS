@@ -50,9 +50,6 @@ cd TTS
 
 服务启动后监听 `http://127.0.0.1:8080`，支持 `/`、`/tts`、`/api/tts` 三个路径及 GET / POST。
 
-> [!TIP]
-> 推荐搭配开源阅读应用 **[Legado 阅读](https://github.com/LegadoTeam/legado)**（支持网络导入 TTS 配置、多源书城与朗读）。
-
 **GET 请求（推荐）** — 在阅读 App「网络导入」或「新建 HTTP-TTS」中填入：
 
 ```json
@@ -87,6 +84,12 @@ cd TTS
 | `rate` | `speed` `speakSpeed` `speechRate` `r` `s` | Float | 语速倍率 0.1–4.0（自动归一化百分比形式，如 `100` → `1.0`） |
 | `pitch` | `speakPitch` `p` | Float | 语调倍率 0.1–2.5（自动归一化） |
 | `engine` | `e` | String | TTS 引擎包名（留空使用应用内默认设置） |
+
+## 推荐阅读应用
+
+| 应用 | 特点 |
+|---|---|
+| **[Legado 阅读](https://github.com/LegadoTeam/legado)** | 开源阅读应用，支持网络导入 TTS 配置、多源书城与朗读 |
 
 ## 推荐 TTS 引擎
 
