@@ -45,7 +45,11 @@ cd TTS
 
 ---
 
-## Legado 配置（仅支持 Legado 3.0）
+## Legado 配置
+
+> [!NOTE]
+> 本项目针对官方 [LegadoTeam/legado](https://github.com/LegadoTeam/legado)（Legado 3.0）优化与测试。
+> 阅读存在大量第三方开发者维护的修改版 / 衍生分支，其参数语义与并发行为可能不同，不保证兼容。
 
 服务监听 `http://127.0.0.1:8080`，路径 `/`、`/tts`、`/api/tts`，GET / POST 均可。
 
