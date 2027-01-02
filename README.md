@@ -48,7 +48,7 @@
 ```json
 {
   "name": "本地TTS转发 (GET)",
-  "url": "http://127.0.0.1:8080/tts?text={{speakText}}&speed={{speakSpeed}}",
+  "url": "http://127.0.0.1:8080/tts?text={{java.encodeURI(speakText)}}&speed={{speakSpeed}}",
   "contentType": "audio/wav",
   "concurrentRate": "1/1000"
 }
@@ -59,7 +59,7 @@
 ```json
 {
   "name": "本地TTS转发 (POST)",
-  "url": "http://127.0.0.1:8080/tts,{\"method\":\"POST\",\"body\":\"{{speakText}}\"}",
+  "url": "http://127.0.0.1:8080/tts,{\"method\":\"POST\",\"headers\":{\"Content-Type\":\"application/x-www-form-urlencoded; charset=utf-8\"},\"body\":\"text={{java.encodeURI(speakText)}}&speed={{speakSpeed}}\"}",
   "contentType": "audio/wav",
   "concurrentRate": "1/1000"
 }

@@ -26,6 +26,7 @@ import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.applicationEngineEnvironment
 import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.contentType
 import io.ktor.server.request.contentCharset
 import io.ktor.server.request.contentLength
 import io.ktor.server.request.httpMethod
@@ -40,6 +41,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -436,6 +438,9 @@ class TtsServerService : Service() {
 
                 if (requestBody.isNotBlank()) {
                     val trimmedBody = requestBody.trim()
+                    // 按 Content-Type 分流：json 请求体视为纯文本/JSON；form 走表单解析；
+                    // text/plain 或缺失（旧版阅读模板）才使用已知参数键启发式
+                    val requestContentType = call.request.contentType().withoutParameters().toString().lowercase()
                     if (trimmedBody.startsWith("{")) {
                         try {
                             val json = JSONObject(trimmedBody)
@@ -445,8 +450,12 @@ class TtsServerService : Service() {
                                 params[k] = json.optString(k)
                             }
                         } catch (_: Throwable) {
+                            // 正文恰好以 { 开头但不是 JSON（如小说里的 {系统提示}）——回退为纯文本，避免吞字跳段
+                            params["text"] = trimmedBody
                         }
-                    } else if (TtsSynthesisHelper.looksLikeFormBody(trimmedBody)) {
+                    } else if (requestContentType == "application/x-www-form-urlencoded" ||
+                        (requestContentType != "application/json" && TtsSynthesisHelper.looksLikeFormBody(trimmedBody))
+                    ) {
                         // 阅读 App 的 text={{java.encodeURI(speakText)}} 使用 URLEncoder 将空格编为 '+'、真加号编为 '%2B'，
                         // 即使旧配置使用 Content-Type: text/plain 也必须按 '+' = 空格解码；纯文本正文与 JSON 不走此分支，会原样保留 '+'
                         params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = false))
@@ -592,10 +601,13 @@ class TtsServerService : Service() {
             hitsJson = hitsJson
         )
         // 每 25 条才裁剪一次历史记录，降低高频朗读时的 SQLite 写放大
-        if (historyInsertCounter.incrementAndGet() % HISTORY_TRIM_INTERVAL == 0) {
-            dao.insertHistory(history)
-        } else {
-            dao.insertHistoryRaw(history)
+        // Legado 切章/翻页会取消当前请求协程；NonCancellable 保证 CANCELLED 日志落库不被二次取消
+        withContext(NonCancellable) {
+            if (historyInsertCounter.incrementAndGet() % HISTORY_TRIM_INTERVAL == 0) {
+                dao.insertHistory(history)
+            } else {
+                dao.insertHistoryRaw(history)
+            }
         }
     }
 

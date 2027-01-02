@@ -406,7 +406,7 @@ fun DashboardScreen(
         CouiDialog(
             onDismissRequest = { showPortDialog = false },
             title = "监听端口",
-            subtitle = "修改后重启服务生效",
+            subtitle = "修改后自动生效",
             content = {
                 CouiTextField(
                     value = portInputInternal,

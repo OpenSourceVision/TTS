@@ -34,6 +34,7 @@ class TtsEngineController(
     private var activeTts: TextToSpeech? = null
     private var activeEnginePackage: String? = null
     private var requestedEnginePackage: String? = null
+    private var appliedLanguage: Locale? = null
     private var fallbackRetryAfterMs: Long = 0L
 
     private val utteranceSeq = AtomicLong(0L)
@@ -112,6 +113,7 @@ class TtsEngineController(
         activeTts = null
         activeEnginePackage = null
         requestedEnginePackage = null
+        appliedLanguage = null
         fallbackRetryAfterMs = 0L
         pendingUtterances.values.forEach { it.complete(false) }
         pendingUtterances.clear()
@@ -327,14 +329,19 @@ class TtsEngineController(
             val synthResult = withContext(Dispatchers.Main) {
                 try {
                     try {
-                        val hasChinese = text.any { it.code in 0x4E00..0x9FFF }
-                        if (hasChinese) {
-                            val result = tts.setLanguage(Locale.SIMPLIFIED_CHINESE)
-                            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                                tts.setLanguage(Locale.CHINESE)
+                        // 仅在目标语言变化时调用 setLanguage，避免逐句 IPC 并覆盖多音色引擎的音色语言
+                        val targetLang = if (text.any { it.code in 0x4E00..0x9FFF }) Locale.SIMPLIFIED_CHINESE else Locale.getDefault()
+                        if (appliedLanguage != targetLang) {
+                            if (targetLang == Locale.SIMPLIFIED_CHINESE) {
+                                val result = tts.setLanguage(targetLang)
+                                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                    tts.setLanguage(Locale.CHINESE)
+                                }
+                                appliedLanguage = Locale.SIMPLIFIED_CHINESE
+                            } else {
+                                tts.setLanguage(targetLang)
+                                appliedLanguage = targetLang
                             }
-                        } else {
-                            tts.setLanguage(Locale.getDefault())
                         }
                     } catch (e: Throwable) {
                         if (errorDetails == null) {
@@ -470,6 +477,7 @@ class TtsEngineController(
             activeTts = null
             activeEnginePackage = null
             requestedEnginePackage = null
+            appliedLanguage = null
             fallbackRetryAfterMs = 0L
 
             val deferred = CompletableDeferred<Int>()
@@ -528,6 +536,7 @@ class TtsEngineController(
             if (status == TextToSpeech.SUCCESS && tts != null) {
                 setupTtsListener(tts)
                 activeTts = tts
+                appliedLanguage = null
                 requestedEnginePackage = enginePackage
                 if (isFallback) {
                     activeEnginePackage = try { tts.defaultEngine ?: enginePackage } catch (_: Throwable) { enginePackage }
