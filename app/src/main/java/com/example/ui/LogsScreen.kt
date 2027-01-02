@@ -153,12 +153,6 @@ fun LogsScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "开启服务后的请求与状态将在此显示",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
                 }
             }
         } else {

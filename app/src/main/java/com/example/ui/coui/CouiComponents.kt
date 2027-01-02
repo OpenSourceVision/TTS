@@ -271,7 +271,8 @@ fun CouiSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    interactive: Boolean = true
 ) {
     val colors = CouiTheme.colors
     val trackColor by animateColorAsState(
@@ -294,14 +295,18 @@ fun CouiSwitch(
     )
 
     Box(
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .toggleable(
-                value = checked,
-                enabled = enabled,
-                role = Role.Switch,
-                onValueChange = onCheckedChange
-            ),
+        modifier = if (interactive) {
+            modifier
+                .minimumInteractiveComponentSize()
+                .toggleable(
+                    value = checked,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange
+                )
+        } else {
+            modifier
+        },
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -436,7 +441,11 @@ fun CouiSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = minHeight)
-            .clickable { onCheckedChange(!checked) }
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -487,7 +496,8 @@ fun CouiSwitchRow(
         CouiSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            modifier = switchModifier
+            modifier = switchModifier,
+            interactive = false
         )
     }
 }

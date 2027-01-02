@@ -26,6 +26,7 @@ object TextRuleProcessor {
     private val REGEX_META_CHARS = charArrayOf(
         '\\', '^', '$', '.', '|', '?', '*', '+', '(', ')', '[', ']', '{', '}'
     )
+    private val CAPTURE_GROUP_REGEX = Regex("\\$(\\d+)")
 
     @Volatile
     private var snapshot: List<CompiledRule>? = null
@@ -88,7 +89,7 @@ object TextRuleProcessor {
                             var res = rule.replacement
                             if (res.contains('$')) {
                                 // 单遍替换 $N，避免捕获值中含字面 "$1" 时的链式误替换
-                                res = Regex("\\$(\\d+)").replace(res) { m ->
+                                res = CAPTURE_GROUP_REGEX.replace(res) { m ->
                                     val idx = m.groupValues[1].toIntOrNull()
                                     if (idx != null && idx < matchResult.groupValues.size) {
                                         matchResult.groupValues[idx]

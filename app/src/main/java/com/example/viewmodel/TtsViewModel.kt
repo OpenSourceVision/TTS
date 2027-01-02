@@ -227,19 +227,17 @@ class TtsViewModel(
         }
     }
 
-    fun copyLegadoConfig(context: Context, ipType: String = "127.0.0.1") {
+    fun copyLegadoConfig(context: Context) {
         viewModelScope.launch {
-            val ip = if (ipType == "127.0.0.1") "127.0.0.1" else LegadoConfigHelper.getWifiIpAddress(context)
-            val json = LegadoConfigHelper.buildConfigJson(ip, settingsState.value.port)
+            val json = LegadoConfigHelper.buildConfigJson("127.0.0.1", settingsState.value.port)
             LegadoConfigHelper.copyToClipboard(context, json)
             _toastEvent.emit("已复制到剪切板")
         }
     }
 
-    fun importToLegado(context: Context, ipType: String = "127.0.0.1") {
+    fun importToLegado(context: Context) {
         viewModelScope.launch {
-            val ip = if (ipType == "127.0.0.1") "127.0.0.1" else LegadoConfigHelper.getWifiIpAddress(context)
-            val json = LegadoConfigHelper.buildConfigJson(ip, settingsState.value.port)
+            val json = LegadoConfigHelper.buildConfigJson("127.0.0.1", settingsState.value.port)
             if (LegadoConfigHelper.launchImportIntent(context, json)) {
                 _toastEvent.emit("已调起【阅读】App导入配置")
             } else {

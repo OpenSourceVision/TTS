@@ -4,13 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import org.json.JSONObject
-import java.net.Inet4Address
 import java.net.URLEncoder
 
 object LegadoConfigHelper {
@@ -55,21 +53,6 @@ object LegadoConfigHelper {
             }
         }
         return false
-    }
-
-    fun getWifiIpAddress(context: Context): String {
-        return try {
-            val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            val network = cm?.activeNetwork
-            val linkProps = if (network != null) cm.getLinkProperties(network) else null
-            val ipv4 = linkProps?.linkAddresses
-                ?.mapNotNull { it.address }
-                ?.firstOrNull { addr -> addr is Inet4Address && !addr.isLoopbackAddress && !addr.isLinkLocalAddress }
-                ?.hostAddress
-            if (!ipv4.isNullOrBlank() && ipv4 != "0.0.0.0") ipv4 else "127.0.0.1"
-        } catch (_: Exception) {
-            "127.0.0.1"
-        }
     }
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {

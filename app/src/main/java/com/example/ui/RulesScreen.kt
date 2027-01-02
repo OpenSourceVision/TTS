@@ -895,6 +895,8 @@ fun RulesScreen(
     }
 }
 
+private val GROUP_SPLIT_REGEX = Regex("""[—―–\-\->→:：/～~转]+""")
+
 /**
  * 格式化分组标题：
  * 若组名本身已经包含连接符（如 "重-虫"、"长-尝"、"重—众"），则直接显示组名，避免出现 "长-尝 → 尝" 等冗余显示；
@@ -903,8 +905,7 @@ fun RulesScreen(
 internal fun formatGroupTitle(group: RuleGroupEntity): String {
     val name = group.name.trim()
     val repl = group.replacement.trim()
-    val splitRegex = Regex("""[—―–\-\->→:：/～~转]+""")
-    if (name.contains(splitRegex)) {
+    if (name.contains(GROUP_SPLIT_REGEX)) {
         return name
     }
     return if (repl.isNotBlank()) "$name → $repl" else name
@@ -918,8 +919,7 @@ internal fun extractGroupMapping(group: RuleGroupEntity?): Pair<String, String>?
     val rawName = group.name.trim()
     val rawRepl = group.replacement.trim()
 
-    val splitRegex = Regex("""[—―–\-\->→:：/～~转]+""")
-    val parts = rawName.split(splitRegex).map { it.trim() }.filter { it.isNotEmpty() }
+    val parts = rawName.split(GROUP_SPLIT_REGEX).map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.size >= 2) {
         val src = parts[0]
         val dst = if (rawRepl.isNotEmpty()) rawRepl else parts[1]

@@ -24,7 +24,8 @@ object WebDavHelper {
     }
 
     private fun getFolderUrl(url: String, dirName: String): String {
-        var base = if (url.endsWith("/")) url else "$url/"
+        val trimmed = url.trim()
+        var base = if (trimmed.endsWith("/")) trimmed else "$trimmed/"
         if (dirName.isNotBlank()) {
             val encodedSegments = dirName.trim()
                 .removePrefix("/")
@@ -57,12 +58,13 @@ object WebDavHelper {
             var currentPath = ""
             val credential = Credentials.basic(username, password)
 
+            val trimmedUrl = url.trim()
+            val baseUrl = if (trimmedUrl.endsWith("/")) trimmedUrl else "$trimmedUrl/"
             for (part in parts) {
                 if (part.isBlank()) continue
                 val encodedPart = encodePathSegment(part)
                 currentPath = if (currentPath.isEmpty()) encodedPart else "$currentPath/$encodedPart"
 
-                val baseUrl = if (url.endsWith("/")) url else "$url/"
                 val folderUrl = "$baseUrl$currentPath"
 
                 val request = Request.Builder()
@@ -136,18 +138,25 @@ object WebDavHelper {
                 return@withContext Result.failure(Exception("WebDav 服务器地址不能为空"))
             }
 
-            // Automatically make sure the directory exists
-            if (dirName.isNotBlank()) {
-                val dirResult = createDirectory(url, username, password, dirName)
+            val trimmedUrl = url.trim()
+            val fileSegments = fileName.trim().removePrefix("/").split("/").filter { it.isNotBlank() }
+            if (fileSegments.isEmpty()) {
+                return@withContext Result.failure(Exception("备份文件名不能为空"))
+            }
+
+            // Automatically make sure dirName and any parent directories inside fileName exist
+            val dirSegments = dirName.trim().removePrefix("/").removeSuffix("/").split("/").filter { it.isNotBlank() }
+            val parentSegments = if (fileSegments.size > 1) fileSegments.dropLast(1) else emptyList()
+            val combinedDir = (dirSegments + parentSegments).joinToString("/")
+            if (combinedDir.isNotBlank()) {
+                val dirResult = createDirectory(trimmedUrl, username, password, combinedDir)
                 if (dirResult.isFailure) {
                     return@withContext dirResult
                 }
             }
 
-            val folderUrl = getFolderUrl(url, dirName)
-            val encodedFileName = fileName.trim().removePrefix("/").split("/")
-                .filter { it.isNotBlank() }
-                .joinToString("/") { encodePathSegment(it) }
+            val folderUrl = getFolderUrl(trimmedUrl, dirName)
+            val encodedFileName = fileSegments.joinToString("/") { encodePathSegment(it) }
             val targetUrl = folderUrl + encodedFileName
             val credential = Credentials.basic(username, password)
             val body = content.toRequestBody(JSON_MEDIA_TYPE)
@@ -175,7 +184,7 @@ object WebDavHelper {
             if (url.isBlank()) {
                 return@withContext Result.failure(Exception("WebDav 服务器地址不能为空"))
             }
-            val folderUrl = getFolderUrl(url, dirName)
+            val folderUrl = getFolderUrl(url.trim(), dirName)
             val encodedFileName = fileName.trim().removePrefix("/").split("/")
                 .filter { it.isNotBlank() }
                 .joinToString("/") { encodePathSegment(it) }

@@ -66,9 +66,12 @@ import com.example.ui.coui.CouiSwitchRow
 import com.example.ui.coui.CouiTextField
 import com.example.ui.theme.CouiTheme
 import com.example.viewmodel.TtsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+private const val MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024
 
 @Composable
 fun SettingsScreen(
@@ -212,6 +215,17 @@ fun SettingsScreen(
                 },
                 switchModifier = Modifier.testTag("battery_optimization_button")
             )
+
+            CouiHairlineDivider(insetStart = 16.dp)
+
+            CouiSwitchRow(
+                title = "启动时自动开启服务",
+                checked = settings.autoStartServer,
+                onCheckedChange = { enabled ->
+                    viewModel.updateSettings(settings.copy(autoStartServer = enabled))
+                },
+                switchModifier = Modifier.testTag("auto_start_server_switch")
+            )
         }
 
         // 3. Backup & Restore
@@ -227,21 +241,36 @@ fun SettingsScreen(
             if (uri != null) {
                 coroutineScope.launch {
                     try {
-                        context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                            val reader = BufferedReader(InputStreamReader(inputStream))
-                            val stringBuilder = StringBuilder()
-                            var line: String?
-                            while (reader.readLine().also { line = it } != null) {
-                                stringBuilder.append(line)
-                            }
-                            viewModel.restoreFromLocalString(stringBuilder.toString()) { result ->
-                                if (!result.isSuccess) {
-                                    Toast.makeText(
-                                        context,
-                                        "恢复失败: ${result.exceptionOrNull()?.localizedMessage}",
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                        val contentResult = withContext(Dispatchers.IO) {
+                            val stream = context.contentResolver.openInputStream(uri)
+                                ?: return@withContext Result.failure<String>(Exception("无法打开所选文件"))
+                            stream.use { input ->
+                                val out = ByteArrayOutputStream()
+                                val buffer = ByteArray(8192)
+                                var total = 0
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    total += read
+                                    if (total > MAX_IMPORT_FILE_BYTES) {
+                                        return@withContext Result.failure<String>(Exception("备份文件过大（上限 5MB）"))
+                                    }
+                                    out.write(buffer, 0, read)
                                 }
+                                Result.success(out.toString(Charsets.UTF_8.name()))
+                            }
+                        }
+                        val content = contentResult.getOrElse { err ->
+                            Toast.makeText(context, "读取失败: ${err.localizedMessage}", Toast.LENGTH_LONG).show()
+                            return@launch
+                        }
+                        viewModel.restoreFromLocalString(content) { result ->
+                            if (!result.isSuccess) {
+                                Toast.makeText(
+                                    context,
+                                    "恢复失败: ${result.exceptionOrNull()?.localizedMessage}",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         }
                     } catch (e: Exception) {

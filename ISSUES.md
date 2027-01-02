@@ -10,7 +10,7 @@
 - 🕐 未处理 — 待办，含建议方案
 - 📌 已确认无需修复 — 经核实为误报或预期行为
 
-**最近更新**：2027-01-02（同步至提交 `ee00f07`）
+**最近更新**：2027-01-01（基准提交 `ee00f07`；补录本地已验证改动 `待提交`）
 
 ---
 
@@ -22,7 +22,7 @@
 | H2 | 高 | 表单启发式误判 `e=mc2` / `s=100，…` 类正文 | ✅ 已修复 `7fd2265` |
 | H3 | 高 | GET 模板正文含 `#` 被截断 / POST 模板 JSON 转义破坏 | ✅ 已修复 `c7d9992` |
 | H4 | 高 | 二次 URL 解码与 `+` 误转空格（启发式副作用） | ⚖️ 维持现状 |
-| H5 | 高 | `ACCESS_NETWORK_STATE` 缺失导致局域网 IP 获取失效 | ✅ 已修复 `e8b6afe` |
+| H5 | 高 | `ACCESS_NETWORK_STATE` 缺失导致局域网 IP 获取失效 | ✅ 已修复 `e8b6afe`（后续已按用户决策移除局域网功能，待提交） |
 | H6 | 高 | Legado `{{speakSpeed}}`（倍率×10）被 `>40→/100` 分档错算（5.0x→0.5x） | ✅ 已修复 `b0e0369` |
 | H7 | 高 | `webdavPassword` 明文写入公共目录 `Download/TTS/tts_backup.json` 与云端 `webdav_config.json` | 📌 已确认无需修复（用户决策） |
 | M1 | 中 | 应用内「一键导入 / 复制」concurrentRate=100 与 README 不一致 | ✅ 已修复 `1747df8` |
@@ -40,6 +40,7 @@
 | M13 | 中 | `SettingsScreen` WebDAV 弹窗草稿被无关设置覆盖且备份/恢复未互斥 | ✅ 已修复 `16d4628` |
 | M14 | 中 | `LogsScreen` 静音兜底与已中断日志底部仍显示红色「异常」卡片 | ✅ 已修复 `16d4628` |
 | M15 | 中 | `TtsPreviewPlayer` 5 秒初始化看门狗未在 `onInit` 成功后取消，长文本试听超 5 秒会被误中断 | ✅ 已修复 `ee00f07` |
+| M16 | 中 | `SettingsScreen` 本地备份导入未限制文件大小，主线程读取大文件存在 OOM / ANR 风险 | ✅ 已修复（待提交） |
 | L1 | 低 | 重复导入生成多条引擎记录（id 漂移） | ✅ 已修复 `7fd2265` |
 | L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | ✅ 已修复 `16d4628`（复核后二次修复） |
 | L3 | 低 | 外部 HTTP 直传 rate=4.01–5.0 语义重叠 | ⚖️ 维持现状 |
@@ -65,6 +66,11 @@
 | L17 | 低 | `SettingsScreen` WebDAV 输入框逐键 `.trim()` 导致跳光标 | ✅ 已修复 `16d4628` |
 | L18 | 低 | `TextRuleProcessor` `$i` 反向替换可链式误替；`cachedSilenceWav` 缺 `@Volatile` | ✅ 已修复 `16d4628` |
 | L19 | 低 | `SettingsScreen` 移除语言行后“通用”卡片底部遗留多余分隔线 | ✅ 已修复 `ee00f07` |
+| L20 | 低 | `TextRuleProcessor` / `RulesScreen` 热路径重复编译正则 | ✅ 已修复（待提交） |
+| L21 | 低 | `DashboardScreen` 语速输入允许多个小数点且语速/端口越界或无效时静默兜底无提示 | ✅ 已修复（待提交） |
+| L22 | 低 | `WebDavHelper.uploadFile` 未统一 trim URL 且 `fileName` 含子目录时未创建父目录 | ✅ 已修复（待提交） |
+| L23 | 低 | `SettingsScreen` `auto_start_server_switch` 语义与仪表盘原局域网开关易混 / testTag 补齐 | ✅ 已修复（待提交，局域网开关随后已移除） |
+| L24 | 低 | `CouiComponents` `CouiSwitchRow` 内外层重复开关语义（无障碍双焦点） | ✅ 已修复（待提交） |
 | D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
 
 ---
@@ -113,6 +119,7 @@
 - **位置**：`AndroidManifest.xml`；`LegadoConfigHelper.getWifiIpAddress`
 - **原问题**：`ConnectivityManager.getActiveNetwork` 需要该权限；缺失时运行时抛 SecurityException 被 try/catch 吞掉，**静默回退 127.0.0.1**——仪表盘「局域网导入」功能实际从未生效。
 - **修复**：Manifest 添加 `<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />`（normal 级别，无需运行时授权）。
+- **后续变更**（待提交）：经用户确认本项目无需局域网转发模式，已移除 `useLanIp` UI 开关、`LegadoConfigHelper.getWifiIpAddress` 及 `AndroidManifest.xml` 中的 `ACCESS_NETWORK_STATE` 权限，复制/导入统一使用 `127.0.0.1`。
 
 ### H6 Legado `{{speakSpeed}}` 语义错算（5.0x → 0.5x）
 
@@ -238,6 +245,13 @@
 - **根因**：未保存看门狗 `Job` 并在初始化完成（成功或失败）时 `watchdogJob.cancel()`。
 - **修复**：新增 `initWatchdogJob` 字段保存看门狗协程，在 `onInit` 回调入口和 `stop()` 中立即取消。
 
+### M16 `SettingsScreen` 本地备份导入缺大小上限与 IO 调度
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`SettingsScreen.kt`（`MAX_IMPORT_FILE_BYTES` / `fileImportLauncher`）
+- **现象**：通过 `OpenDocument` 选择备份文件时无大小限制，直接读取易在误选大文件时引发 OOM 或界面卡顿。
+- **修复**：新增 `MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024`（5MB），改为在 `Dispatchers.IO` 中按 8KB 分块读取并在超限时立即中止提示，显式按 UTF-8 解码。
+
 ---
 
 ## 四、低优先级
@@ -350,6 +364,40 @@
 - **现象**：`L14` 移除“通用”卡片中的语言下拉行后，末尾的 `CouiHairlineDivider(insetStart = 16.dp)` 未同步删除，导致单行卡片底部多出一条细线。
 - **修复**：移除该多余的 `CouiHairlineDivider(insetStart = 16.dp)`。
 
+### L20 `TextRuleProcessor` / `RulesScreen` 热路径重复编译正则
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`TextRuleProcessor.kt`（`CAPTURE_GROUP_REGEX`）；`RulesScreen.kt`（`GROUP_SPLIT_REGEX`）
+- **现象**：规则替换与分组名拆分在循环/高频调用中重复创建 `Regex` 对象。
+- **修复**：将 `CAPTURE_GROUP_REGEX` 与 `GROUP_SPLIT_REGEX` 提升为顶层/对象级复用常量。
+
+### L21 `DashboardScreen` 语速输入小数点过滤与弹窗越界提示缺失
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`DashboardScreen.kt`（语速 / 端口弹窗）
+- **现象**：语速输入框未限制单个小数点；输入非法或越界语速/端口点确定时静默回退，无提示。
+- **修复**：过滤仅保留首个 `.`；语速与端口格式无效或超出范围时通过 `Toast` 提示实际采用的数值。
+
+### L22 `WebDavHelper.uploadFile` URL trim 与子目录创建缺失
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`WebDavHelper.kt`（`createDirectory` / `uploadFile` / `downloadFile`）
+- **现象**：上传前未统一对 `url` 执行 `trim()`；当 `fileName` 包含 `/` 子路径时仅创建 `dirName`，可能导致 PUT 404/409。
+- **修复**：统一 `url.trim()`，并在 `uploadFile` 中合并 `dirName` 与 `fileName` 的父目录段一并调用 `createDirectory`。
+
+### L23 `SettingsScreen` 开关语义清晰化
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`SettingsScreen.kt`（`auto_start_server_switch`）
+- **说明**：保留「后台」卡片中的 `启动时自动开启服务` 开关及 `auto_start_server_switch` 标识；原主页局域网地址开关已按用户决策在清理轮次 ⑪ 移除。
+
+### L24 `CouiSwitch` 与 `CouiSwitchRow` 重复开关交互语义
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`CouiComponents.kt`（`CouiSwitch` 的 `interactive` 参数）
+- **现象**：`CouiSwitchRow` 整行与内部 `CouiSwitch` 同时具备 `Role.Switch` / `toggleable`，导致无障碍双焦点。
+- **修复**：为 `CouiSwitch` 新增 `interactive: Boolean = true` 参数，在行级可切换容器中传入 `interactive = false`，保留单一无障碍开关语义。
+
 ---
 
 ## 五、未处理待办（🕐）
@@ -418,6 +466,10 @@
 | 外部审计 ⑦ | 2027-01-02 | 复核 ⑥：纠正 L16 虚假登记并补齐落地实现；登记 M15（看门狗误截断）、L19（遗留分隔线）并修复 | `ee00f07` |
 | 复核验证 ⑦ | 2027-01-01 | 核对 `16d4628` / `e2f71ec` 修复代码与 `ISSUES.md` 一致性（构建与定向单测通过；发现 L16 未落盘、新增 M15/L19） | — |
 | 修复 ⑧ | 2027-01-01 | 修复 M15（取消看门狗）、L16（1MB/256KB 轮转）、L19（移除多余分隔线），构建与单测通过 | 待提交 |
+| 全量自检 ⑨ | 2027-01-01 | 深审其余文件，登记 M16、L20–L24 | — |
+| 修复 ⑩ | 2027-01-01 | 修复 M16、L20–L24，并移除日志页空状态小字提示「开启服务后的请求与状态将在此显示」（构建与单测通过） | 待提交 |
+| 清理 ⑪ | 2027-01-01 | 按用户决策移除局域网地址相关代码/UI 及 `ACCESS_NETWORK_STATE`；主页服务开关/配置/转发卡片高度统一设为 `80.dp`（构建通过） | 待提交 |
+| 复核 ⑫ | 2027-01-01 | 核对本地代码与上述全部改动一致（代码零丢失）；发现 `ISSUES.md` 被外部覆盖回 `ee00f07`，补录 M16、L20–L24、H5 说明及轮次 ⑨–⑪ | — |
 
 ---
 

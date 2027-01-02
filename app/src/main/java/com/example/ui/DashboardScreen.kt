@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +120,7 @@ fun DashboardScreen(
                 onCheckedChange = ::toggleServer,
                 leadingIcon = Icons.Rounded.GraphicEq,
                 leadingTint = if (isServerRunning) colors.success else colors.primary,
-                minHeight = 76.dp,
+                minHeight = 80.dp,
                 switchModifier = Modifier.testTag("server_toggle_switch")
             )
         }
@@ -137,7 +138,7 @@ fun DashboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 76.dp)
+                        .defaultMinSize(minHeight = 80.dp)
                         .clickable { engineDropdownExpanded = true }
                         .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)
                         .testTag("engine_dropdown_trigger"),
@@ -222,6 +223,7 @@ fun DashboardScreen(
                 label = "语速",
                 value = "${String.format(Locale.US, "%.1f", settings.speechRate)}x",
                 onClick = { showSpeechRateDialog = true },
+                minHeight = 80.dp,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("edit_rate_button")
@@ -230,6 +232,7 @@ fun DashboardScreen(
                 label = "端口",
                 value = settings.port.toString(),
                 onClick = { showPortDialog = true },
+                minHeight = 80.dp,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("edit_port_button")
@@ -248,6 +251,7 @@ fun DashboardScreen(
                 icon = Icons.Rounded.ContentCopy,
                 isPrimary = false,
                 onClick = { viewModel.copyLegadoConfig(context) },
+                minHeight = 80.dp,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("copy_config_button")
@@ -257,6 +261,7 @@ fun DashboardScreen(
                 icon = Icons.AutoMirrored.Rounded.Send,
                 isPrimary = false,
                 onClick = { viewModel.importToLegado(context) },
+                minHeight = 80.dp,
                 modifier = Modifier
                     .weight(1f)
                     .testTag("import_config_button")
@@ -357,7 +362,17 @@ fun DashboardScreen(
                     CouiTextField(
                         value = rateInputInternal,
                         onValueChange = { input ->
-                            val filtered = input.filter { char -> char.isDigit() || char == '.' }
+                            var seenDot = false
+                            val filtered = buildString {
+                                for (ch in input) {
+                                    if (ch.isDigit()) {
+                                        append(ch)
+                                    } else if (ch == '.' && !seenDot) {
+                                        seenDot = true
+                                        append(ch)
+                                    }
+                                }
+                            }
                             rateInputInternal = filtered
                             filtered.toFloatOrNull()?.let {
                                 if (it in 0.1f..5.0f) {
@@ -385,8 +400,14 @@ fun DashboardScreen(
                 CouiActionButton(
                     text = "确定",
                     onClick = {
-                        val finalRate = rateInputInternal.toFloatOrNull() ?: sliderValue
+                        val parsedRate = rateInputInternal.toFloatOrNull()
+                        val finalRate = parsedRate ?: sliderValue
                         val roundedRate = (Math.round(finalRate * 10f) / 10f).coerceIn(0.1f, 5.0f)
+                        if (parsedRate == null) {
+                            Toast.makeText(context, "语速格式无效，已使用 $roundedRate", Toast.LENGTH_SHORT).show()
+                        } else if (parsedRate < 0.1f || parsedRate > 5.0f) {
+                            Toast.makeText(context, "语速超出范围，已调整为 $roundedRate", Toast.LENGTH_SHORT).show()
+                        }
                         viewModel.updateSettings(settings.copy(speechRate = roundedRate))
                         showSpeechRateDialog = false
                     },
@@ -430,8 +451,14 @@ fun DashboardScreen(
                 CouiActionButton(
                     text = "确定",
                     onClick = {
-                        val newPort = portInputInternal.toIntOrNull() ?: 8080
+                        val parsedPort = portInputInternal.toIntOrNull()
+                        val newPort = parsedPort ?: 8080
                         val validatedPort = newPort.coerceIn(1024, 65535)
+                        if (parsedPort == null) {
+                            Toast.makeText(context, "端口无效，已使用 8080", Toast.LENGTH_SHORT).show()
+                        } else if (parsedPort < 1024 || parsedPort > 65535) {
+                            Toast.makeText(context, "端口超出范围，已调整为 $validatedPort", Toast.LENGTH_SHORT).show()
+                        }
                         viewModel.updateSettings(settings.copy(port = validatedPort))
                         showPortDialog = false
                     },
