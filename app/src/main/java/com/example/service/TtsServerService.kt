@@ -479,7 +479,7 @@ class TtsServerService : Service() {
                 val settings = latestSettings
                 val rawRateStr = params["rate"] ?: params["speed"] ?: params["speakSpeed"] ?: params["speechRate"] ?: params["r"] ?: params["s"]
                 val rawPitchStr = params["pitch"] ?: params["speakPitch"] ?: params["p"]
-                val rate = normalizeRate(rawRateStr?.toFloatOrNull() ?: settings.speechRate)
+                val rate = TtsSynthesisHelper.normalizeRate(rawRateStr?.toFloatOrNull() ?: settings.speechRate)
                 val pitch = normalizePitch(rawPitchStr?.toFloatOrNull() ?: settings.pitch)
                 enginePackage = params["engine"] ?: params["e"] ?: settings.targetEnginePackage
 
@@ -555,17 +555,6 @@ class TtsServerService : Service() {
         header.put("data".toByteArray(Charsets.US_ASCII))
         header.putInt(dataSize)
         return header.array()
-    }
-
-    private fun normalizeRate(rate: Float): Float {
-        if (rate <= 0f) return 1.0f
-        val calculated = when {
-            rate in 0.1f..4.0f -> rate
-            rate in 4.01f..40.0f -> rate / 10f
-            rate > 40.0f -> rate / 100f
-            else -> rate
-        }
-        return calculated.coerceIn(0.1f, 4.0f)
     }
 
     private fun normalizePitch(pitch: Float): Float {

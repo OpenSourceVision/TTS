@@ -125,6 +125,28 @@ class TtsSynthesisHelperTest {
     }
 
     @Test
+    fun normalizeRate_mapsLegadoSpeakSpeedTimesTenAndPercentForms() {
+        // Legado {{speakSpeed}} = 语速倍率 × 10（滑杆 0.5x–5.0x → 5–50）
+        assertEquals(0.5f, TtsSynthesisHelper.normalizeRate(5f))
+        assertEquals(1.0f, TtsSynthesisHelper.normalizeRate(10f))
+        assertEquals(2.0f, TtsSynthesisHelper.normalizeRate(20f))
+        assertEquals(4.5f, TtsSynthesisHelper.normalizeRate(45f))
+        assertEquals(5.0f, TtsSynthesisHelper.normalizeRate(50f))
+
+        // 直接倍率
+        assertEquals(1.5f, TtsSynthesisHelper.normalizeRate(1.5f))
+        assertEquals(4.0f, TtsSynthesisHelper.normalizeRate(4.0f))
+
+        // 百分比形式
+        assertEquals(1.0f, TtsSynthesisHelper.normalizeRate(100f))
+        assertEquals(3.0f, TtsSynthesisHelper.normalizeRate(300f))
+
+        // 非法输入回落 1.0x
+        assertEquals(1.0f, TtsSynthesisHelper.normalizeRate(0f))
+        assertEquals(1.0f, TtsSynthesisHelper.normalizeRate(-1f))
+    }
+
+    @Test
     fun parseQueryParams_decodesLegadoSpacesAndEncodedPlus() {
         val chinese = TtsSynthesisHelper.parseQueryParams(
             "text=%E7%AC%AC365%E7%AB%A0+%E9%80%83%E8%B5%B0%E4%BA%86",

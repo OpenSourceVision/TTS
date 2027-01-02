@@ -75,6 +75,24 @@ object TtsSynthesisHelper {
     }
 
     /**
+     * 归一化语速参数，兼容三种常见语义：
+     * - 直接倍率：0.1–4.0 原样采用（通用 HTTP TTS 客户端）
+     * - 阅读(Legado)的 {{speakSpeed}}：实际 = 语速倍率 × 10（滑杆 0.5–5.0x → 5–50），
+     *   因此 4.01–50.0 按除以 10 归一化（注意：50 是 Legado 的 5.0x，不能落入 /100 分档）
+     * - 百分比形式：>50 按除以 100 归一化（如 100 → 1.0、300 → 3.0）
+     */
+    fun normalizeRate(rate: Float): Float {
+        if (rate <= 0f) return 1.0f
+        val calculated = when {
+            rate in 0.1f..4.0f -> rate
+            rate in 4.01f..50.0f -> rate / 10f
+            rate > 50.0f -> rate / 100f
+            else -> rate
+        }
+        return calculated.coerceIn(0.1f, 5.0f)
+    }
+
+    /**
      * Split long text into natural sentence chunks (<= maxChunkLength) so each single TTS
      * engine synthesis call completes well within the 10-second per-utterance timeout.
      */

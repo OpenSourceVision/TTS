@@ -57,7 +57,7 @@ cd TTS
   "name": "本地TTS转发 (GET)",
   "url": "http://127.0.0.1:8080/tts?text={{speakText}}&speed={{speakSpeed}}",
   "contentType": "audio/wav",
-  "concurrentTasks": 1
+  "concurrentRate": "1/1000"
 }
 ```
 
@@ -68,12 +68,12 @@ cd TTS
   "name": "本地TTS转发 (POST)",
   "url": "http://127.0.0.1:8080/tts,{\"method\":\"POST\",\"body\":\"{{speakText}}\"}",
   "contentType": "audio/wav",
-  "concurrentTasks": 1
+  "concurrentRate": "1/1000"
 }
 ```
 
 > [!IMPORTANT]
-> `concurrentTasks` 必须为 **1**：Android TTS 引擎为单通道串行处理，并发大于 1 会导致队列超时跳段。
+> 仅适配 **Legado 3.0**：`concurrentRate` 设为 `1/1000`（每秒最多 1 个请求）——Android TTS 引擎为单通道串行处理，并发请求会导致队列超时跳段。
 > `contentType` 必须为 **audio/wav**。
 
 ## API 参数
@@ -81,7 +81,7 @@ cd TTS
 | 参数 | 别名 | 类型 | 说明 |
 |---|---|---|---|
 | `text` | `key` `t` `txt` `speakText` | String | 待合成文本（必填；POST 纯文本时直接读取 Body，上限 64KB） |
-| `rate` | `speed` `speakSpeed` `speechRate` `r` `s` | Float | 语速倍率 0.1–4.0（自动归一化百分比形式，如 `100` → `1.0`） |
+| `rate` | `speed` `speakSpeed` `speechRate` `r` `s` | Float | 语速倍率 0.1–5.0（自动归一化百分比形式与阅读的 `倍率×10` 语义，如 `100` → `1.0`、`{{speakSpeed}}` 直传即可） |
 | `pitch` | `speakPitch` `p` | Float | 语调倍率 0.1–2.5（自动归一化） |
 | `engine` | `e` | String | TTS 引擎包名（留空使用应用内默认设置） |
 
