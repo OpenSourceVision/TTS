@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +61,7 @@ import com.example.ui.theme.MyApplicationTheme
 import com.example.viewmodel.TtsViewModel
 import com.example.viewmodel.TtsViewModelFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,19 +142,35 @@ fun MainApp(
         }
 
         val pagerState = rememberPagerState(initialPage = initialTab, pageCount = { 4 })
-        // 拖动位置改为 lambda 延迟读取：由导航栏指示器的 offset{} 在布局阶段调用，拖动时不触发逐帧重组
         val isDraggedState = pagerState.interactionSource.collectIsDraggedAsState()
-        val dragPositionProvider = {
-            if (isDraggedState.value) {
-                (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f)
-            } else {
-                null
-            }
-        }
         val couiEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
         var isProgrammaticScroll by remember { mutableStateOf(false) }
+        var isProgrammaticJump by remember { mutableStateOf(false) }
+        val programmaticIndicator = remember { Animatable(initialTab.toFloat()) }
 
-        // Keep backstack synced only when user swipes horizontally
+        // 布局阶段直接跟踪 Pager 偏移（含拖动、惯性滑行与回弹），仅在多页跳转时改用同步 Animatable，避免松手回弹和迟滞
+        val dragPositionProvider: () -> Float = remember(pagerState, programmaticIndicator) {
+            {
+                if (isProgrammaticJump && !isDraggedState.value) {
+                    programmaticIndicator.value.coerceIn(0f, 3f)
+                } else {
+                    (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f)
+                }
+            }
+        }
+
+        // 图标/文字选中态在滑动过半或点击跳转时立即切换，避免等 settledPage 才变色
+        val displayTab by remember(pagerState) {
+            derivedStateOf {
+                if (isProgrammaticScroll && !isDraggedState.value) {
+                    navigationStack.last()
+                } else {
+                    pagerState.currentPage.coerceIn(0, 3)
+                }
+            }
+        }
+
+        // Keep backstack synced only when user swipes horizontally and settles
         LaunchedEffect(pagerState.settledPage) {
             val settled = pagerState.settledPage
             if (!isProgrammaticScroll && selectedTab != settled) {
@@ -164,15 +183,33 @@ fun MainApp(
             if (pagerState.currentPage != selectedTab) {
                 isProgrammaticScroll = true
                 try {
+                    val currentPos = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f)
                     if (abs(selectedTab - pagerState.currentPage) > 1) {
+                        programmaticIndicator.snapTo(currentPos)
+                        isProgrammaticJump = true
                         val neighbor = if (selectedTab > pagerState.currentPage) selectedTab - 1 else selectedTab + 1
-                        pagerState.scrollToPage(neighbor)
+                        coroutineScope {
+                            val indicatorJob = launch {
+                                programmaticIndicator.animateTo(
+                                    targetValue = selectedTab.toFloat(),
+                                    animationSpec = tween(durationMillis = 300, easing = couiEasing)
+                                )
+                            }
+                            pagerState.scrollToPage(neighbor)
+                            pagerState.animateScrollToPage(
+                                page = selectedTab,
+                                animationSpec = tween(durationMillis = 300, easing = couiEasing)
+                            )
+                            indicatorJob.join()
+                        }
+                    } else {
+                        pagerState.animateScrollToPage(
+                            page = selectedTab,
+                            animationSpec = tween(durationMillis = 300, easing = couiEasing)
+                        )
                     }
-                    pagerState.animateScrollToPage(
-                        page = selectedTab,
-                        animationSpec = tween(durationMillis = 300, easing = couiEasing)
-                    )
                 } finally {
+                    isProgrammaticJump = false
                     isProgrammaticScroll = false
                 }
             }
@@ -184,33 +221,33 @@ fun MainApp(
             contentWindowInsets = WindowInsets.statusBars,
             bottomBar = {
                 CouiNavigationBar(
-                    selectedIndex = selectedTab,
+                    selectedIndex = displayTab,
                     itemCount = 4,
                     dragPositionProvider = dragPositionProvider
                 ) {
                     CouiNavigationItem(
-                        selected = selectedTab == 0,
+                        selected = displayTab == 0,
                         onClick = { navigateToTab(0) },
                         icon = Icons.Outlined.Home,
                         selectedIcon = Icons.Rounded.Home,
                         label = "主页"
                     )
                     CouiNavigationItem(
-                        selected = selectedTab == 1,
+                        selected = displayTab == 1,
                         onClick = { navigateToTab(1) },
                         icon = Icons.AutoMirrored.Outlined.Subject,
                         selectedIcon = Icons.AutoMirrored.Rounded.Subject,
                         label = "日志"
                     )
                     CouiNavigationItem(
-                        selected = selectedTab == 2,
+                        selected = displayTab == 2,
                         onClick = { navigateToTab(2) },
                         icon = Icons.Outlined.Tune,
                         selectedIcon = Icons.Rounded.Tune,
                         label = "规则"
                     )
                     CouiNavigationItem(
-                        selected = selectedTab == 3,
+                        selected = displayTab == 3,
                         onClick = { navigateToTab(3) },
                         icon = Icons.Outlined.Settings,
                         selectedIcon = Icons.Rounded.Settings,

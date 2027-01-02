@@ -88,14 +88,12 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.CouiTheme
@@ -637,11 +635,8 @@ fun CouiTextField(
             singleLine = singleLine,
             minLines = minLines,
             maxLines = maxLines,
-            textStyle = TextStyle(
-                color = colors.textPrimary,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.Normal
+            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                color = colors.textPrimary
             ),
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = keyboardOptions,
@@ -723,11 +718,8 @@ fun CouiSearchBar(
                 else Modifier
             ),
         singleLine = true,
-        textStyle = TextStyle(
-            color = colors.textPrimary,
-            fontSize = 15.sp,
-            lineHeight = 20.sp,
-            fontWeight = FontWeight.Normal
+        textStyle = MaterialTheme.typography.bodyMedium.copy(
+            color = colors.textPrimary
         ),
         cursorBrush = SolidColor(colors.primary),
         decorationBox = { innerTextField ->
@@ -1179,7 +1171,7 @@ fun CouiBentoMetricCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyLarge.copy(
+                    style = MaterialTheme.typography.bodySmall.copy(
                         fontFeatureSettings = "tnum"
                     ),
                     color = colors.textSecondary,

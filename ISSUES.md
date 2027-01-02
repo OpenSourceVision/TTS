@@ -41,6 +41,7 @@
 | M14 | 中 | `LogsScreen` 静音兜底与已中断日志底部仍显示红色「异常」卡片 | ✅ 已修复 `16d4628` |
 | M15 | 中 | `TtsPreviewPlayer` 5 秒初始化看门狗未在 `onInit` 成功后取消，长文本试听超 5 秒会被误中断 | ✅ 已修复 `ee00f07` |
 | M16 | 中 | `SettingsScreen` 本地备份导入未限制文件大小，主线程读取大文件存在 OOM / ANR 风险 | ✅ 已修复（待提交） |
+| M17 | 中 | 页面滑动与底部导航栏指示器不联动、松手回弹及选中态迟滞 | ✅ 已修复（待提交） |
 | L1 | 低 | 重复导入生成多条引擎记录（id 漂移） | ✅ 已修复 `7fd2265` |
 | L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | ✅ 已修复 `16d4628`（复核后二次修复） |
 | L3 | 低 | 外部 HTTP 直传 rate=4.01–5.0 语义重叠 | ⚖️ 维持现状 |
@@ -71,6 +72,7 @@
 | L22 | 低 | `WebDavHelper.uploadFile` 未统一 trim URL 且 `fileName` 含子目录时未创建父目录 | ✅ 已修复（待提交） |
 | L23 | 低 | `SettingsScreen` `auto_start_server_switch` 语义与仪表盘原局域网开关易混 / testTag 补齐 | ✅ 已修复（待提交，局域网开关随后已移除） |
 | L24 | 低 | `CouiComponents` `CouiSwitchRow` 内外层重复开关语义（无障碍双焦点） | ✅ 已修复（待提交） |
+| L25 | 低 | 字体令牌细微不一致（输入框/搜索栏硬编码 `sp`、WebDAV 按钮 `15.sp`、主页右侧数值 `15.sp`） | ✅ 已修复（待提交） |
 | D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
 
 ---
@@ -252,6 +254,13 @@
 - **现象**：通过 `OpenDocument` 选择备份文件时无大小限制，直接读取易在误选大文件时引发 OOM 或界面卡顿。
 - **修复**：新增 `MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024`（5MB），改为在 `Dispatchers.IO` 中按 8KB 分块读取并在超限时立即中止提示，显式按 UTF-8 解码。
 
+### M17 页面滑动与底部导航栏指示器不联动、松手回弹及选中态迟滞
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`MainActivity.kt`（`dragPositionProvider` / `displayTab` / `LaunchedEffect(selectedTab)`）
+- **现象**：滑动切换页面时，松手瞬间 `isDraggedState.value` 立即变 `false`，`dragPositionProvider` 返回 `null` 后指示器回弹到旧 Tab，直到 `settledPage` 完全结束才切换；图标/文字选中态同样等到 `settledPage` 才变色，体感明显不联动与迟滞。
+- **修复**：布局阶段 `dragPositionProvider` 持续跟踪 `pagerState.currentPage + currentPageOffsetFraction`（涵盖拖动、惯性滑行与回弹），仅在多页点击跳转（`abs > 1`）时使用同步 `Animatable` 避免瞬移；`displayTab` 通过 `derivedStateOf` 读取 `pagerState.currentPage`（或点击跳转时的 `navigationStack.last()`）实现过半即切。
+
 ---
 
 ## 四、低优先级
@@ -398,6 +407,13 @@
 - **现象**：`CouiSwitchRow` 整行与内部 `CouiSwitch` 同时具备 `Role.Switch` / `toggleable`，导致无障碍双焦点。
 - **修复**：为 `CouiSwitch` 新增 `interactive: Boolean = true` 参数，在行级可切换容器中传入 `interactive = false`，保留单一无障碍开关语义。
 
+### L25 字体令牌细微不一致
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`CouiComponents.kt`（`CouiTextField` / `CouiSearchBar` / `CouiBentoMetricCard`）；`SettingsScreen.kt`（WebDAV「备份 / 恢复」按钮）
+- **现象**：输入框与搜索栏硬编码 `15.sp`（且行高 `22.sp` vs `20.sp` 不一致）；WebDAV 操作按钮使用 `bodyLarge`（`15.sp`）而通用按钮使用 `labelLarge`（`14.sp`）；主页语速/端口右侧取值使用 `bodyLarge`（`15.sp`）而设置页行右侧取值使用 `bodySmall`（`13.sp`）。
+- **修复**：输入框与搜索栏统一复用 `MaterialTheme.typography.bodyMedium`（移除硬编码 `sp` 及未使用导入）；WebDAV「备份 / 恢复」统一改为 `labelLarge`；主页 `CouiBentoMetricCard` 右侧取值统一改为 `bodySmall` 并保留 `tnum`。
+
 ---
 
 ## 五、未处理待办（🕐）
@@ -471,6 +487,8 @@
 | 清理 ⑪ | 2027-01-01 | 按用户决策移除局域网地址相关代码/UI 及 `ACCESS_NETWORK_STATE`；主页服务开关/配置/转发卡片高度统一设为 `80.dp`（构建通过） | 待提交 |
 | 复核 ⑫ | 2027-01-01 | 核对本地代码与上述全部改动一致（代码零丢失）；发现 `ISSUES.md` 被外部覆盖回 `ee00f07`，补录 M16、L20–L24、H5 说明及轮次 ⑨–⑪ | — |
 | 样式调整 ⑬ | 2027-01-01 | `CouiRow` / `CouiSwitchRow` 默认最小高度与设置页 WebDAV 备份/恢复行高度统一调整为 `70.dp`（主页显式 `80.dp` 保持不变） | 待提交 |
+| 修复 ⑭ | 2027-01-01 | 修复 M17（页面滑动与底部导航栏实时联动，消除松手回弹与选中态迟滞） | 待提交 |
+| 修复 ⑮ | 2027-01-01 | 修复 L25（统一输入框/搜索栏/按钮/右侧数值字体令牌） | 待提交 |
 
 ---
 
