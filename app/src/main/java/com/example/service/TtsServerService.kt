@@ -479,7 +479,11 @@ class TtsServerService : Service() {
                 val settings = latestSettings
                 val rawRateStr = params["rate"] ?: params["speed"] ?: params["speakSpeed"] ?: params["speechRate"] ?: params["r"] ?: params["s"]
                 val rawPitchStr = params["pitch"] ?: params["speakPitch"] ?: params["p"]
-                val rate = TtsSynthesisHelper.normalizeRate(rawRateStr?.toFloatOrNull() ?: settings.speechRate)
+                // 应用内设置的语速是“直接倍率”语义，不经过 Legado ×10 / 百分比分档；
+                // 仅当请求携带 rate 参数时才做归一化
+                val rate = rawRateStr?.toFloatOrNull()
+                    ?.let { TtsSynthesisHelper.normalizeRate(it) }
+                    ?: settings.speechRate.coerceIn(0.1f, 5.0f)
                 val pitch = normalizePitch(rawPitchStr?.toFloatOrNull() ?: settings.pitch)
                 enginePackage = params["engine"] ?: params["e"] ?: settings.targetEnginePackage
 

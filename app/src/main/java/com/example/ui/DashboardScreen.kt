@@ -3,7 +3,6 @@ package com.example.ui
 import android.content.Intent
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -333,7 +331,7 @@ fun DashboardScreen(
             mutableStateOf(String.format(Locale.US, "%.1f", settings.speechRate))
         }
         var sliderValue by remember {
-            mutableStateOf(settings.speechRate.coerceIn(0.1f, 4.0f))
+            mutableStateOf(settings.speechRate.coerceIn(0.1f, 5.0f))
         }
 
         CouiDialog(
@@ -351,8 +349,8 @@ fun DashboardScreen(
                             sliderValue = Math.round(newValue * 10f) / 10f
                             rateInputInternal = String.format(Locale.US, "%.1f", sliderValue)
                         },
-                        valueRange = 0.1f..4.0f,
-                        steps = 38,
+                        valueRange = 0.1f..5.0f,
+                        steps = 48,
                         modifier = Modifier.testTag("rate_dialog_slider")
                     )
 
@@ -362,13 +360,13 @@ fun DashboardScreen(
                             val filtered = input.filter { char -> char.isDigit() || char == '.' }
                             rateInputInternal = filtered
                             filtered.toFloatOrNull()?.let {
-                                if (it in 0.1f..4.0f) {
+                                if (it in 0.1f..5.0f) {
                                     sliderValue = it
                                 }
                             }
                         },
                         placeholder = "1.0",
-                        supportingText = "范围 0.1 - 4.0",
+                        supportingText = "范围 0.1 - 5.0",
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.testTag("rate_dialog_input")
@@ -388,7 +386,7 @@ fun DashboardScreen(
                     text = "确定",
                     onClick = {
                         val finalRate = rateInputInternal.toFloatOrNull() ?: sliderValue
-                        val roundedRate = (Math.round(finalRate * 10f) / 10f).coerceIn(0.1f, 4.0f)
+                        val roundedRate = (Math.round(finalRate * 10f) / 10f).coerceIn(0.1f, 5.0f)
                         viewModel.updateSettings(settings.copy(speechRate = roundedRate))
                         showSpeechRateDialog = false
                     },

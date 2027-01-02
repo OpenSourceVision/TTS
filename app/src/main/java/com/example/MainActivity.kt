@@ -227,14 +227,15 @@ fun MainApp(
                     beyondViewportPageCount = 3,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
-                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                        .absoluteValue
-                        .coerceIn(0f, 1f)
-                    val activeProgress = 1f - pageOffset
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer {
+                                // 绘制阶段读取 pager 状态（deferred read）：拖动时只更新图层属性，不触发页面重组
+                                val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                    .absoluteValue
+                                    .coerceIn(0f, 1f)
+                                val activeProgress = 1f - pageOffset
                                 val scale = 0.985f + 0.015f * activeProgress
                                 scaleX = scale
                                 scaleY = scale

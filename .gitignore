@@ -18,6 +18,8 @@ local.properties
 google-services.json
 *.jks
 *.keystore
+debug.keystore.base64
+.build-outputs/
 
 # OS / editor noise
 .DS_Store

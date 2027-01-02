@@ -28,7 +28,8 @@ object LegadoConfigHelper {
             put("name", "TTS转发")
             put("url", "http://${ip}:${port}/api/tts,$requestOptions")
             put("contentType", "audio/wav")
-            put("concurrentRate", "100")
+            // 与 README 推荐一致：每秒最多 1 个请求（"100" 会被 Legado 解析为每 100ms 1 次，即 10 req/s）
+            put("concurrentRate", "1/1000")
             put("id", System.currentTimeMillis())
         }.toString(2).replace("\\/", "/")
     }

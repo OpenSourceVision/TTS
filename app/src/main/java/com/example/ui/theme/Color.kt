@@ -46,22 +46,3 @@ val CouiWarningContainerDark = Color(0xFF332210)
 val CouiError = Color(0xFFFA3E3E)
 val CouiErrorContainerLight = Color(0xFFFFECEC)
 val CouiErrorContainerDark = Color(0xFF361818)
-
-// Legacy aliases kept for compatibility
-val BackgroundLight = CouiBackgroundLight
-val CardLight = CouiSurfaceLight
-val PrimaryTextLight = CouiTextPrimaryLight
-val SecondaryTextLight = CouiTextSecondaryLight
-val DividerLight = CouiDividerLight
-val AccentLight = CouiPrimaryLight
-
-val BackgroundDark = CouiBackgroundDark
-val CardDark = CouiSurfaceDark
-val PrimaryTextDark = CouiTextPrimaryDark
-val SecondaryTextDark = CouiTextSecondaryDark
-val DividerDark = CouiDividerDark
-val AccentDark = CouiPrimaryDark
-
-val SuccessColor = CouiSuccess
-val WarningColor = CouiWarning
-val ErrorColor = CouiError
