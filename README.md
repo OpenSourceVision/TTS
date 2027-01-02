@@ -50,6 +50,9 @@ cd TTS
 
 服务启动后监听 `http://127.0.0.1:8080`，支持 `/`、`/tts`、`/api/tts` 三个路径及 GET / POST。
 
+> [!TIP]
+> 推荐搭配开源阅读应用 **[Legado 阅读](https://github.com/LegadoTeam/legado)**（支持网络导入 TTS 配置、多源书城与朗读）。
+
 **GET 请求（推荐）** — 在阅读 App「网络导入」或「新建 HTTP-TTS」中填入：
 
 ```json
@@ -106,7 +109,7 @@ cd TTS
 ## 致谢
 
 - [COUI](https://costben.github.io/coui17/zh_CN/)（[Costben/coui17](https://github.com/Costben/coui17) · 上游 [suqi8/coui](https://github.com/suqi8/coui)，基于 [Miuix](https://github.com/compose-miuix-ui/miuix)，Apache-2.0）— UI 采用其 ColorOS 设计语言
-- [Legado 阅读](https://github.com/gedoor/legado) — 接口为其 HTTP TTS 扩展而设计
+- [Legado 阅读](https://github.com/LegadoTeam/legado) — 接口为其 HTTP TTS 扩展而设计
 - [Ktor](https://ktor.io) · [Compose](https://developer.android.com/jetpack/compose) · [Room](https://developer.android.com/training/data-storage/room) · [OkHttp](https://square.github.io/okhttp/) · [Robolectric](https://robolectric.org) · [Roborazzi](https://github.com/takahirom/roborazzi)
 
 ## 开源许可
