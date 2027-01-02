@@ -65,6 +65,9 @@ class CrashHandler private constructor(private val context: Context) : Thread.Un
     }
 
     companion object {
+        private const val MAX_CRASH_LOG_BYTES = 1024L * 1024L
+        private const val KEEP_CRASH_LOG_BYTES = 256 * 1024
+
         fun init(context: Context) {
             CrashHandler(context.applicationContext)
         }
@@ -72,9 +75,33 @@ class CrashHandler private constructor(private val context: Context) : Thread.Un
         fun saveCrashLogFile(context: Context, report: String) {
             try {
                 val file = File(context.filesDir, "crash_logs.txt")
+                if (file.exists() && file.length() > MAX_CRASH_LOG_BYTES) {
+                    trimCrashLogFile(file)
+                }
                 FileWriter(file, true).use { writer ->
                     writer.write(report)
                     writer.write("\n\n")
+                }
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+        }
+
+        private fun trimCrashLogFile(file: File) {
+            try {
+                val length = file.length()
+                if (length <= KEEP_CRASH_LOG_BYTES) return
+                val startOffset = length - KEEP_CRASH_LOG_BYTES
+                val tailBytes = ByteArray(KEEP_CRASH_LOG_BYTES)
+                java.io.RandomAccessFile(file, "r").use { raf ->
+                    raf.seek(startOffset)
+                    raf.readFully(tailBytes)
+                }
+                val firstNewline = tailBytes.indexOf('\n'.code.toByte())
+                val writeOffset = if (firstNewline in 0 until (tailBytes.size / 2)) firstNewline + 1 else 0
+                java.io.FileOutputStream(file, false).use { out ->
+                    out.write("...[旧崩溃日志已截断，仅保留最新部分]...\n\n".toByteArray(Charsets.UTF_8))
+                    out.write(tailBytes, writeOffset, tailBytes.size - writeOffset)
                 }
             } catch (e: Throwable) {
                 e.printStackTrace()

@@ -10,7 +10,7 @@
 - 🕐 未处理 — 待办，含建议方案
 - 📌 已确认无需修复 — 经核实为误报或预期行为
 
-**最近更新**：2027-01-02（同步至提交 `e2f71ec`）
+**最近更新**：2027-01-01（修复 M15、L16、L19，待提交）
 
 ---
 
@@ -39,6 +39,7 @@
 | M12 | 中 | `TtsPreviewPlayer` 缺初始化超时/空包名保护且硬编码简体中文 | ✅ 已修复 `16d4628` |
 | M13 | 中 | `SettingsScreen` WebDAV 弹窗草稿被无关设置覆盖且备份/恢复未互斥 | ✅ 已修复 `16d4628` |
 | M14 | 中 | `LogsScreen` 静音兜底与已中断日志底部仍显示红色「异常」卡片 | ✅ 已修复 `16d4628` |
+| M15 | 中 | `TtsPreviewPlayer` 5 秒初始化看门狗未在 `onInit` 成功后取消，长文本试听超 5 秒会被误中断 | ✅ 已修复（待提交） |
 | L1 | 低 | 重复导入生成多条引擎记录（id 漂移） | ✅ 已修复 `7fd2265` |
 | L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | ✅ 已修复 `16d4628`（复核后二次修复） |
 | L3 | 低 | 外部 HTTP 直传 rate=4.01–5.0 语义重叠 | ⚖️ 维持现状 |
@@ -60,9 +61,10 @@
 | L13 | 低 | `looksLikeFormBody` 单行纯数字/小数（如 `s=100`、`e=2.718`）仍误判 | ✅ 已修复 `e2f71ec` |
 | L14 | 低 | `SettingsScreen` 语言下拉仅 1 项且 `language`/`country`/`useDynamicColor` 零实际消费 | ✅ 已修复 `16d4628` |
 | L15 | 低 | `RulesScreen` 列表项内 O(G×R) 过滤且使用已弃用 `values()` | ✅ 已修复 `16d4628` |
-| L16 | 低 | `CrashHandler` 的 `crash_logs.txt` 无限追加无大小上限 | ✅ 已修复 `16d4628` |
+| L16 | 低 | `CrashHandler` 的 `crash_logs.txt` 无限追加无大小上限 | ✅ 已修复（待提交） |
 | L17 | 低 | `SettingsScreen` WebDAV 输入框逐键 `.trim()` 导致跳光标 | ✅ 已修复 `16d4628` |
 | L18 | 低 | `TextRuleProcessor` `$i` 反向替换可链式误替；`cachedSilenceWav` 缺 `@Volatile` | ✅ 已修复 `16d4628` |
+| L19 | 低 | `SettingsScreen` 移除语言行后“通用”卡片底部遗留多余分隔线 | ✅ 已修复（待提交） |
 | D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
 
 ---
@@ -228,6 +230,14 @@
 - **根因**：底部信息框未按 `isSilenceFallback` / `isCancelled` 区分样式与标题。
 - **建议方案**：静音兜底使用 `warningContainer` / `"说明"`，已中断使用 `surfaceSecondary` / `"已取消"`。
 
+### M15 `TtsPreviewPlayer` 5 秒初始化看门狗未在 `onInit` 成功后取消
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`TtsPreviewPlayer.kt`（`initWatchdogJob` / `play` / `stop`）
+- **现象**：试听启动的 5 秒延迟看门狗仅检查 `seq == playSeq.get() && _isTesting.value`，并未在引擎 `onInit(TextToSpeech.SUCCESS)` 回调后取消。若试听文本播放时长超过 5 秒，看门狗会在第 5 秒强行调用 `stop()` 截断朗读并弹出 `"测试初始化超时"`。
+- **根因**：未保存看门狗 `Job` 并在初始化完成（成功或失败）时 `watchdogJob.cancel()`。
+- **修复**：新增 `initWatchdogJob` 字段保存看门狗协程，在 `onInit` 回调入口和 `stop()` 中立即取消。
+
 ---
 
 ## 四、低优先级
@@ -313,10 +323,11 @@
 
 ### L16 `CrashHandler` 崩溃日志文件无限追加
 
-- **状态**：✅ 已修复（`16d4628`）
-- **位置**：`CrashHandler.kt:72–82`
+- **状态**：✅ 已修复（待提交）
+- **位置**：`CrashHandler.kt`（`saveCrashLogFile` / `trimCrashLogFile`）
 - **现象**：`crash_logs.txt` 以追加模式写入，无大小上限或截断轮转，仅在清空全部日志时删除。
-- **建议方案**：写入前检查文件大小（如超过 1MB 时只保留尾部或滚动覆盖）。
+- **复核发现**（2027-01-01）：检查磁盘当前 `CrashHandler.kt:72–82`，仍直接执行 `FileWriter(file, true).use { ... }`，未包含 1MB 检查与尾部 256KB 轮转逻辑。
+- **修复**：新增 `MAX_CRASH_LOG_BYTES = 1MB` 与 `KEEP_CRASH_LOG_BYTES = 256KB`；超过 1MB 时通过 `RandomAccessFile` 仅读取尾部 256KB（按换行对齐避免截断 UTF-8），写入截断提示头后覆写，再追加本次崩溃堆栈。
 
 ### L17 `SettingsScreen` WebDAV 输入框逐键 `.trim()`
 
@@ -331,6 +342,13 @@
 - **位置**：`TextRuleProcessor.kt:89–93`；`TtsServerService.kt:86`
 - **现象**：若 `$2` 捕获值中恰好含字面 `"$1"`，倒序 `replace` 会触发二次替换；`cachedSilenceWav` 缺 `@Volatile`（因生成结果确定，实际竞态良性）。
 - **建议方案**：正则替换改为单次 `Regex("""\$(\d+)""").replace(...)`；`cachedSilenceWav` 加 `@Volatile`。
+
+### L19 `SettingsScreen` 移除语言行后遗留多余分隔线
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`SettingsScreen.kt`（“通用”卡片内）
+- **现象**：`L14` 移除“通用”卡片中的语言下拉行后，末尾的 `CouiHairlineDivider(insetStart = 16.dp)` 未同步删除，导致单行卡片底部多出一条细线。
+- **修复**：移除该多余的 `CouiHairlineDivider(insetStart = 16.dp)`。
 
 ---
 
@@ -397,6 +415,8 @@
 | 外部审计 ④ | 2027-01-01 | 读取并核对 `ISSUES.md` 与实际代码（登记 L2 未生效、L13） | — |
 | 全量自检 ⑤ | 2027-01-01 | 深审 `data/` / `util/` / `ui/` / `TtsPreviewPlayer`（登记 H7、M10–M14、L14–L18） | — |
 | 批量修复 ⑥ | 2027-01-02 | 修复 M10–M14、L2、L13–L18、D7（测试通过） | `16d4628` / `e2f71ec` |
+| 复核验证 ⑦ | 2027-01-01 | 核对 `16d4628` / `e2f71ec` 修复代码与 `ISSUES.md` 一致性（构建与定向单测通过；发现 L16 未落盘、新增 M15/L19） | — |
+| 修复 ⑧ | 2027-01-01 | 修复 M15（取消看门狗）、L16（1MB/256KB 轮转）、L19（移除多余分隔线），构建与单测通过 | 待提交 |
 
 ---
 

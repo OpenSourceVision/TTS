@@ -184,9 +184,6 @@ fun SettingsScreen(
                     )
                 }
             }
-
-            CouiHairlineDivider(insetStart = 16.dp)
-
         }
 
         // 2. Background / Battery

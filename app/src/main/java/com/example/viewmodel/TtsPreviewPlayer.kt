@@ -8,6 +8,7 @@ import com.example.data.TextRuleProcessor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,8 @@ class TtsPreviewPlayer(
     val isTesting: StateFlow<Boolean> = _isTesting.asStateFlow()
 
     private var testTts: TextToSpeech? = null
+    @Volatile
+    private var initWatchdogJob: Job? = null
     private val playSeq = AtomicLong(0L)
 
     suspend fun loadEngines(context: Context): List<TtsEngineInfo> {
@@ -61,14 +64,15 @@ class TtsPreviewPlayer(
             stop(invalidateSeq = false)
             _isTesting.value = true
 
-            // 初始化看门狗：引擎挂起不回调时兜底复位，避免 UI 卡死在「停止」
-            scope.launch {
+            // 初始化看门狗：引擎挂起不回调时兜底复位，并在 onInit / stop 时取消避免截断长文本试听
+            val watchdogJob = scope.launch {
                 delay(5000)
                 if (seq == playSeq.get() && _isTesting.value) {
                     stop()
                     onErrorMessage("测试初始化超时")
                 }
             }
+            initWatchdogJob = watchdogJob
 
             val processedText = withContext(Dispatchers.IO) {
                 TextRuleProcessor.process(text, appDao).processedText
@@ -79,6 +83,8 @@ class TtsPreviewPlayer(
                 var currentTts: TextToSpeech? = null
                 // 空包名回退系统默认引擎
                 currentTts = TextToSpeech(context.applicationContext, { status ->
+                    watchdogJob.cancel()
+                    if (initWatchdogJob === watchdogJob) initWatchdogJob = null
                     val tts = currentTts
                     if (seq != playSeq.get() || tts == null) {
                         try {
@@ -167,6 +173,8 @@ class TtsPreviewPlayer(
             playSeq.incrementAndGet()
         }
         _isTesting.value = false
+        initWatchdogJob?.cancel()
+        initWatchdogJob = null
         val tts = testTts
         testTts = null
         try {
