@@ -24,7 +24,7 @@
 | H4 | 高 | 二次 URL 解码与 `+` 误转空格（启发式副作用） | ⚖️ 维持现状 |
 | H5 | 高 | `ACCESS_NETWORK_STATE` 缺失导致局域网 IP 获取失效 | ✅ 已修复 `e8b6afe` |
 | H6 | 高 | Legado `{{speakSpeed}}`（倍率×10）被 `>40→/100` 分档错算（5.0x→0.5x） | ✅ 已修复 `b0e0369` |
-| H7 | 高 | `webdavPassword` 明文写入公共目录 `Download/TTS/tts_backup.json` 与云端 `webdav_config.json` | 🕐 未处理 |
+| H7 | 高 | `webdavPassword` 明文写入公共目录 `Download/TTS/tts_backup.json` 与云端 `webdav_config.json` | 📌 已确认无需修复（用户决策） |
 | M1 | 中 | 应用内「一键导入 / 复制」concurrentRate=100 与 README 不一致 | ✅ 已修复 `1747df8` |
 | M2 | 中 | 应用内语速滑杆 0.1–4.0 与 API 0.1–5.0 不一致 | ✅ 已修复 `1747df8` |
 | M3 | 中 | 应用内语速/语调设置值被误走分档归一化 | ✅ 已修复 `1747df8` |
@@ -122,11 +122,16 @@
 
 ### H7 `webdavPassword` 明文导出至公共目录与云端备份
 
-- **状态**：🕐 未处理（系 D2 的高风险扩展）
+**状态**：📌 已确认无需修复（用户决策：备份内容非敏感信息，明文可接受）
+
+（原登记内容，保留审计痕迹）
+
+- **原状态**：🕐 未处理（系 D2 的高风险扩展）
 - **位置**：`RuleBackupRepository.kt:109–116`（`buildCombinedBackupJson`）；`TtsViewModel.kt:398–413`（`backupToWebDav`）
 - **现象**：本地备份会把 `webdavPassword` 以**明文**写入所有应用均可读的公共路径 `Download/TTS/tts_backup.json`；云端备份还会把含明文密码的 `webdav_config.json` 上传至 WebDAV。
 - **根因**：`CombinedBackupPackage` 与 `WebDavConfigPackage` 直接序列化明文密码。
 - **建议方案**：备份默认排除或脱敏 `webdavPassword`（或提供显式开关 + Android Keystore 加密后再导出）。
+- **关闭理由**（2027-01-02）：经用户确认，备份内容不属于敏感信息，明文存储与导出可接受；加密方案仅在用户后续提出需求时再评估。
 
 ---
 
@@ -339,6 +344,7 @@
 ### D2 WebDAV 密码明文存储
 
 - **现状**：`settings.webdavPassword` 明文存 Room；`allowBackup=true` 会随系统备份导出。（公共目录 `Download/TTS/tts_backup.json` 与云端 `webdav_config.json` 明文导出问题已单独升级登记为 **H7**。）
+- **处置更新**（2027-01-02）：H7 已按用户决策关闭（备份内容非敏感），本条降为低关注度的长期改进项，仅在引入 Keystore 加密等方案时一并处理。
 - **建议方案**：Android Keystore 加密（EncryptedFile / Tink），或至少在备份 JSON 中脱敏。涉及迁移与备份格式兼容，需单独设计。
 
 ### D3 material-icons-extended 体积
