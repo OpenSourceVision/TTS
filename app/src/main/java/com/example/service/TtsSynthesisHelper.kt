@@ -474,6 +474,8 @@ object TtsSynthesisHelper {
         // 单字母键极易与正文撞车（如 "e=mc2"、"s=100，敏捷=80"），按参数语义校验值片段；
         // "t" 是正文主键保持宽松，多字符键（text/rate/pitch/engine）误判概率低同样宽松
         if (firstKey.length == 1 && firstKey != "t") {
+            // 独立成段的 "s=100" / "e=2.718" 不构成表单：单字母键必须为多参数（含 &）
+            if (!body.contains('&')) return false
             val valueSnippet = body.substring(eqIdx + 1).substringBefore('&').trim()
             return when (firstKey) {
                 "e" -> valueSnippet.contains('.')

@@ -35,6 +35,8 @@ class TtsEngineController(
     private var activeEnginePackage: String? = null
     private var requestedEnginePackage: String? = null
     private var appliedLanguage: Locale? = null
+    private var appliedRate: Float? = null
+    private var appliedPitch: Float? = null
     private var fallbackRetryAfterMs: Long = 0L
 
     private val utteranceSeq = AtomicLong(0L)
@@ -114,6 +116,8 @@ class TtsEngineController(
         activeEnginePackage = null
         requestedEnginePackage = null
         appliedLanguage = null
+        appliedRate = null
+        appliedPitch = null
         fallbackRetryAfterMs = 0L
         pendingUtterances.values.forEach { it.complete(false) }
         pendingUtterances.clear()
@@ -350,7 +354,11 @@ class TtsEngineController(
                     }
 
                     try {
-                        tts.setSpeechRate(rate)
+                        // 仅在语速变化时调用，减少逐句 IPC；引擎重建 / 切换时重置缓存
+                        if (appliedRate != rate) {
+                            tts.setSpeechRate(rate)
+                            appliedRate = rate
+                        }
                     } catch (e: Throwable) {
                         if (errorDetails == null) {
                             errorDetails = "setSpeechRate error: ${e.javaClass.name}: ${e.message}"
@@ -358,7 +366,10 @@ class TtsEngineController(
                     }
 
                     try {
-                        tts.setPitch(pitch)
+                        if (appliedPitch != pitch) {
+                            tts.setPitch(pitch)
+                            appliedPitch = pitch
+                        }
                     } catch (e: Throwable) {
                         if (errorDetails == null) {
                             errorDetails = "setPitch error: ${e.javaClass.name}: ${e.message}"
@@ -478,6 +489,8 @@ class TtsEngineController(
             activeEnginePackage = null
             requestedEnginePackage = null
             appliedLanguage = null
+            appliedRate = null
+            appliedPitch = null
             fallbackRetryAfterMs = 0L
 
             val deferred = CompletableDeferred<Int>()
@@ -537,6 +550,8 @@ class TtsEngineController(
                 setupTtsListener(tts)
                 activeTts = tts
                 appliedLanguage = null
+                appliedRate = null
+                appliedPitch = null
                 requestedEnginePackage = enginePackage
                 if (isFallback) {
                     activeEnginePackage = try { tts.defaultEngine ?: enginePackage } catch (_: Throwable) { enginePackage }

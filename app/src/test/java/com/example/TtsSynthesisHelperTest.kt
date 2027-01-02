@@ -177,8 +177,11 @@ class TtsSynthesisHelperTest {
         // 单字母键需通过值形态校验，防止正文撞车（e=mc2、s=100，敏捷=80）
         assertFalse(TtsSynthesisHelper.looksLikeFormBody("e=mc2，s=100"))
         assertFalse(TtsSynthesisHelper.looksLikeFormBody("s=100，敏捷=80"))
-        assertTrue(TtsSynthesisHelper.looksLikeFormBody("e=com.demo.tts"))
-        assertTrue(TtsSynthesisHelper.looksLikeFormBody("s=100"))
+        // 单字母键还需多参数（含 &），独立成段的 "e=..." / "s=..." 视为正文
+        assertFalse(TtsSynthesisHelper.looksLikeFormBody("e=com.demo.tts"))
+        assertFalse(TtsSynthesisHelper.looksLikeFormBody("s=100"))
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("e=com.demo.tts&text=你好"))
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("s=100&t=第365章"))
         assertTrue(TtsSynthesisHelper.looksLikeFormBody("t=任意中文正文"))
     }
 
