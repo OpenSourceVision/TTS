@@ -46,7 +46,11 @@ enum class GroupSortOrder(val label: String) {
     COUNT_ASC("规则数量升序")
 }
 
-class TtsViewModel(private val context: Context, private val database: AppDatabase) : ViewModel() {
+class TtsViewModel(
+    // 工厂方法固定传入 applicationContext（随进程存活），ViewModel 持有它不会泄漏 Activity
+    @Suppress("StaticFieldLeak") private val context: Context,
+    private val database: AppDatabase
+) : ViewModel() {
 
     val appDao = database.appDao()
     private val backupRepo = RuleBackupRepository(context, appDao)
