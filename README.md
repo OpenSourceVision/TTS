@@ -19,6 +19,8 @@
 
 </div>
 
+---
+
 ## 特性
 
 - **单通道串行合成** — 单句 10 秒超时打断、连续 3 次失败自动重建引擎、客户端断连即释放
@@ -26,6 +28,8 @@
 - **发音规则** — 字面量 + 正则替换（长词优先）、捕获组引用、快照 + LRU 缓存
 - **高性能与保活** — Ktor CIO + Room Flow 内存快照，前台服务 + 电池优化白名单
 - **长文本友好** — 超时预算按分段数自动放大（上限 3 分钟），WAV 无缝拼接
+
+---
 
 ## 快速开始
 
@@ -38,6 +42,8 @@ cd TTS
 ```
 
 也可在 GitHub Actions（`Android CI & Release` 工作流）手动触发，自动构建签名 Release。
+
+---
 
 ## Legado 配置（仅支持 Legado 3.0）
 
@@ -68,6 +74,8 @@ cd TTS
 > [!IMPORTANT]
 > `contentType` 必须为 **audio/wav**；`concurrentRate: "1/1000"` 限制串行请求，防止并发跳段。
 
+---
+
 ## API
 
 | 参数 | 别名 | 说明 |
@@ -77,20 +85,28 @@ cd TTS
 | `pitch` | `speakPitch` `p` | 语调倍率 0.1–2.5 |
 | `engine` | `e` | TTS 引擎包名，留空用应用内默认 |
 
+---
+
 ## 推荐搭配
 
 - **阅读应用**：[Legado 阅读](https://github.com/LegadoTeam/legado) — 开源，支持 TTS 网络导入、多源书城与朗读
 - **TTS 引擎**：MultiTTS（离线多音源）· CloneTTS（音色克隆）· TalkifyTTS（多云接入）
 
+---
+
 ## 技术栈
 
 Kotlin · Coroutines Flow · Jetpack Compose + COUI · Ktor Server CIO · Room + KSP · OkHttp · CrashHandler
+
+---
 
 ## 致谢
 
 - [COUI](https://costben.github.io/coui17/zh_CN/)（[Costben/coui17](https://github.com/Costben/coui17) · 上游 [suqi8/coui](https://github.com/suqi8/coui)，基于 [Miuix](https://github.com/compose-miuix-ui/miuix)）— UI 采用其 ColorOS 设计语言
 - [Legado 阅读](https://github.com/LegadoTeam/legado) — 接口为其 HTTP TTS 扩展而设计
 - [Ktor](https://ktor.io) · [Compose](https://developer.android.com/jetpack/compose) · [Room](https://developer.android.com/training/data-storage/room) · [OkHttp](https://square.github.io/okhttp/) · [Robolectric](https://robolectric.org) · [Roborazzi](https://github.com/takahirom/roborazzi)
+
+---
 
 ## 许可
 
