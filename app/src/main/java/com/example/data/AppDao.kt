@@ -54,9 +54,6 @@ interface AppDao {
     suspend fun getAllRules(): List<RuleEntity>
 
     @Query("SELECT * FROM rules WHERE groupId = :groupId ORDER BY id DESC")
-    fun getRulesForGroupFlow(groupId: Long): Flow<List<RuleEntity>>
-
-    @Query("SELECT * FROM rules WHERE groupId = :groupId ORDER BY id DESC")
     suspend fun getRulesForGroup(groupId: Long): List<RuleEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

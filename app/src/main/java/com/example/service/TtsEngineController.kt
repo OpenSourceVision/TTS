@@ -154,14 +154,9 @@ class TtsEngineController(
     }
 
     private suspend fun handleSynthesizeFailure(
-        tempFile: File?,
         errorMsg: String,
         targetEnginePackage: String
     ): Pair<Boolean, String> {
-        if (tempFile != null && tempFile.exists()) {
-            try { tempFile.delete() } catch (_: Throwable) {}
-        }
-
         val failures = consecutiveFailureCount.incrementAndGet()
         var finalErrorMsg = errorMsg
         var didReset = false
@@ -260,7 +255,6 @@ class TtsEngineController(
             var (synthesizedChunk, lastError) = synthesizeChunkWithRetry(chunk, rate, pitch, enginePackage)
             if (synthesizedChunk == null) {
                 val (didReset, failureMsg) = handleSynthesizeFailure(
-                    tempFile = null,
                     errorMsg = lastError ?: "Synthesized audio missing or invalid after retry",
                     targetEnginePackage = enginePackage
                 )
@@ -283,7 +277,6 @@ class TtsEngineController(
         val merged = TtsSynthesisHelper.mergeWavChunks(chunkWavs)
         if (merged == null) {
             val (_, failureMsg) = handleSynthesizeFailure(
-                tempFile = null,
                 errorMsg = "Failed to merge synthesized WAV chunks (${chunkWavs.size} parts)",
                 targetEnginePackage = enginePackage
             )

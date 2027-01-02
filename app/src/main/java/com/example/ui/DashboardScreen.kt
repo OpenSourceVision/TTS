@@ -250,7 +250,6 @@ fun DashboardScreen(
             CouiBentoActionCard(
                 title = "复制",
                 icon = Icons.Rounded.ContentCopy,
-                isPrimary = false,
                 onClick = { viewModel.copyLegadoConfig(context) },
                 minHeight = 80.dp,
                 modifier = Modifier
@@ -260,7 +259,6 @@ fun DashboardScreen(
             CouiBentoActionCard(
                 title = "导入",
                 icon = Icons.AutoMirrored.Rounded.Send,
-                isPrimary = false,
                 onClick = { viewModel.importToLegado(context) },
                 minHeight = 80.dp,
                 modifier = Modifier

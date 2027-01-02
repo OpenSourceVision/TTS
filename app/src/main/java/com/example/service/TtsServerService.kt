@@ -100,10 +100,8 @@ class TtsServerService : Service() {
         val isServerRunning: StateFlow<Boolean> = _isServerRunning.asStateFlow()
 
         private val _serverPort = MutableStateFlow(8080)
-        val serverPort: StateFlow<Int> = _serverPort.asStateFlow()
 
         private val _activeEngine = MutableStateFlow("")
-        val activeEngine: StateFlow<String> = _activeEngine.asStateFlow()
     }
 
     override fun onCreate() {

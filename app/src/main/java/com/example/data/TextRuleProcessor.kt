@@ -1,6 +1,5 @@
 package com.example.data
 
-import android.content.Context
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
@@ -126,7 +125,7 @@ object TextRuleProcessor {
         }
     }
 
-    suspend fun process(originalText: String, appDao: AppDao, @Suppress("UNUSED_PARAMETER") context: Context? = null): RuleProcessResult {
+    suspend fun process(originalText: String, appDao: AppDao): RuleProcessResult {
         RuleCache.get(originalText)?.let { return it }
 
         val result = try {

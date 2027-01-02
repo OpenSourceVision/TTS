@@ -25,9 +25,6 @@ data class CouiColorPalette(
     val navBar: Color,
     val primary: Color,
     val onPrimary: Color,
-    // COUI 官方 primaryContainer（强蓝填充 + 白字）
-    val primaryContainer: Color,
-    val onPrimaryContainer: Color,
     // COUI 官方 tertiaryContainer（淡蓝底 + 主题蓝字），用于选中/标签/浅色强调
     val tertiaryContainer: Color,
     val onTertiaryContainer: Color,
@@ -43,8 +40,7 @@ data class CouiColorPalette(
     val warningContainer: Color,
     val error: Color,
     val onError: Color,
-    val errorContainer: Color,
-    val onErrorContainer: Color
+    val errorContainer: Color
 )
 
 private val LightCouiPalette = CouiColorPalette(
@@ -57,8 +53,6 @@ private val LightCouiPalette = CouiColorPalette(
     navBar = CouiNavBarLight,
     primary = CouiPrimaryLight,
     onPrimary = CouiOnPrimaryLight,
-    primaryContainer = CouiPrimaryContainerLight,
-    onPrimaryContainer = CouiOnPrimaryContainerLight,
     tertiaryContainer = CouiTertiaryContainerLight,
     onTertiaryContainer = CouiOnTertiaryContainerLight,
     textPrimary = CouiTextPrimaryLight,
@@ -73,8 +67,7 @@ private val LightCouiPalette = CouiColorPalette(
     warningContainer = CouiWarningContainerLight,
     error = CouiErrorLight,
     onError = CouiOnErrorLight,
-    errorContainer = CouiErrorContainerLight,
-    onErrorContainer = CouiOnErrorContainerLight
+    errorContainer = CouiErrorContainerLight
 )
 
 private val DarkCouiPalette = CouiColorPalette(
@@ -87,8 +80,6 @@ private val DarkCouiPalette = CouiColorPalette(
     navBar = CouiNavBarDark,
     primary = CouiPrimaryDark,
     onPrimary = CouiOnPrimaryDark,
-    primaryContainer = CouiPrimaryContainerDark,
-    onPrimaryContainer = CouiOnPrimaryContainerDark,
     tertiaryContainer = CouiTertiaryContainerDark,
     onTertiaryContainer = CouiOnTertiaryContainerDark,
     textPrimary = CouiTextPrimaryDark,
@@ -103,8 +94,7 @@ private val DarkCouiPalette = CouiColorPalette(
     warningContainer = CouiWarningContainerDark,
     error = CouiErrorDark,
     onError = CouiOnErrorDark,
-    errorContainer = CouiErrorContainerDark,
-    onErrorContainer = CouiOnErrorContainerDark
+    errorContainer = CouiErrorContainerDark
 )
 
 val LocalCouiColors = staticCompositionLocalOf { LightCouiPalette }

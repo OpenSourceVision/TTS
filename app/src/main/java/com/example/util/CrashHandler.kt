@@ -137,15 +137,6 @@ class CrashHandler private constructor(private val context: Context) : Thread.Un
             return File(context.filesDir, "crash_logs.txt")
         }
 
-        fun readCrashLogs(context: Context): String {
-            val file = getCrashLogsFile(context)
-            return if (file.exists() && file.length() > 0) {
-                file.readText()
-            } else {
-                "暂无本地崩溃堆栈记录"
-            }
-        }
-
         fun clearCrashLogs(context: Context) {
             try {
                 val file = getCrashLogsFile(context)

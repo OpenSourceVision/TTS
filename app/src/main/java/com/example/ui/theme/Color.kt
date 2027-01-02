@@ -34,7 +34,6 @@ val CouiErrorLight = Color(0xFFE94634)
 val CouiOnErrorLight = Color(0xFFFFFFFF)
 val CouiErrorContainerLight = Color(0xFFFDF6F4)
 val CouiOnErrorContainerLight = Color(0xFF410002)
-val CouiDisabledOnSurfaceLight = Color(0xFFB2B2B2)
 
 // ===== Dark =====
 val CouiBackgroundDark = Color(0xFF1E1E1E)
@@ -59,7 +58,6 @@ val CouiErrorDark = Color(0xFFF12522)
 val CouiOnErrorDark = Color(0xFF690005)
 val CouiErrorContainerDark = Color(0xFF2E0603)
 val CouiOnErrorContainerDark = Color(0xFFFFDAD6)
-val CouiDisabledOnSurfaceDark = Color(0xFF666666)
 
 // ===== Project semantic extensions (not part of COUI 17 colorScheme) =====
 // COUI 未定义 success / warning 语义色；以下为本项目自定义扩展，选用满足文本可读性的色值。

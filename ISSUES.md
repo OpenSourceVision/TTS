@@ -10,7 +10,7 @@
 - 🕐 未处理 — 待办，含建议方案
 - 📌 已确认无需修复 — 经核实为误报或预期行为
 
-**最近更新**：2027-01-01（基准提交 `ee00f07`；补录本地已验证改动 `待提交`）
+**最近更新**：2027-01-02（基准提交 `e070b37`；含本地已验证改动 `待提交`）
 
 ---
 
@@ -74,6 +74,9 @@
 | L24 | 低 | `CouiComponents` `CouiSwitchRow` 内外层重复开关语义（无障碍双焦点） | ✅ 已修复（待提交） |
 | L25 | 低 | 字体令牌细微不一致（输入框/搜索栏硬编码 `sp`、WebDAV 按钮 `15.sp`、主页右侧数值 `15.sp`） | ✅ 已修复（待提交） |
 | D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
+| L26 | 低 | 遗漏无用代码：`process`/`handleSynthesizeFailure` 死参数、`onErrorContainer` 零引用字段、Coui 组件 12 个零调用参数与死分支 | ✅ 已修复（待提交） |
+| D8 | 低 | 构建配置模板残留（secrets/google-services 插件、`.env.example`、注释依赖、未引用 catalog 条目、无源码的 androidTest 依赖） | 🕐 未处理 |
+| D9 | 低 | `LogsScreen` 旧状态分支 `PARTIAL_SUCCESS` / `SENTENCE_FAILED` 当前无写入方 | 🕐 未处理（决策：保留兼容历史日志） |
 
 ---
 
@@ -452,6 +455,34 @@
 - **状态**：✅ 已修复（`e2f71ec`）：新增 `appliedRate` / `appliedPitch` 缓存，仅在值变化时调用；引擎重建 / 切换时随 `appliedLanguage` 一并重置。
 - **原登记**：`setSpeechRate` / `setPitch` 每句调用（`setLanguage` 已缓存）。可仿照 `appliedLanguage` 缓存（仅在值变化时设置），但速率变化频率高、缓存收益有限；引擎重建时需同步重置。
 
+### D8 构建配置模板残留
+
+- **状态**：🕐 未处理（建议单独清理轮次处理，不影响运行期行为）
+- **位置**：`app/build.gradle.kts`；`gradle/libs.versions.toml`；`.env.example`
+- **现状**：
+  1. `secrets` 插件 + `.env.example`（`GEMINI_API_KEY`）为 AI Studio 模板残留，全项目零 `BuildConfig` / `.env` 消费；
+  2. `google-services` 插件无 `google-services.json`（仅靠 `MissingGoogleServicesStrategy.WARN` 通过），无 Firebase 依赖启用；
+  3. `dependencies` 中保留大量注释掉的依赖行（作者注释说明为方便后续恢复），`libs.versions.toml` 中对应 20+ 条目零引用（firebase / camera / coil / retrofit / moshi / datastore 等）；
+  4. `androidTestImplementation` 4 条依赖但 `app/src/androidTest` 目录不存在。
+- **建议方案**：确认不再使用 AI/Firebase 模板后，移除 `secrets` / `google-services` 插件与 `.env.example`；删除未引用 catalog 条目与注释依赖；无仪器测试时移除 `androidTestImplementation` 块。需验证 release 构建与签名流程。
+
+### D9 `LogsScreen` 旧状态分支无写入方
+
+- **状态**：🕐 未处理（决策：保留，兼容历史日志）
+- **位置**：`LogsScreen.kt:172,178,185,193-194`
+- **现状**：`PARTIAL_SUCCESS` / `SENTENCE_FAILED` 自 `f85cbb8`（移除逐句切分）后已无任何写入方，当前服务端仅写入 `SUCCESS` / `FAILED` / `CANCELLED` / `CRASH`。
+- **保留原因**：升级用户 Room `history` 表中可能仍存有旧版本写入的这两类状态，移除后会被兜底渲染为红色「失败」，保留可正确显示为「部分成功 / 跳过」。
+- **若未来要改**：可在历史表迁移或裁剪策略中统一归一化旧状态后再删除分支。
+
+### L26 遗漏无用代码清理（2027-01-02）
+
+- **状态**：✅ 已修复（待提交；`:app:testDebugUnitTest` 通过）
+- **清理内容**：
+  1. `TextRuleProcessor.process`：移除带 `@Suppress("UNUSED_PARAMETER")` 的零调用 `context: Context? = null` 参数及 `Context` 导入；
+  2. `TtsEngineController.handleSynthesizeFailure`：移除恒为 `null` 的 `tempFile` 参数及对应的死删除分支（临时文件清理已由 `performSingleSynthesis` 的 `finally` 统一负责）；
+  3. `CouiColorPalette.onErrorContainer`：零引用字段，从调色板数据类及明/暗两套实例移除（`CouiOnErrorContainer*` 色值仍被 Material `ColorScheme` 使用，保留）；
+  4. `CouiComponents` 零调用参数与死分支：`CouiLargeHeader.subtitle`、`CouiCard.border`、`CouiRow.leadingIcon/leadingTint/minHeight/trailingContent`、`CouiSwitchRow.leadingContent`、`CouiSwitch.enabled`、`CouiIconButton.containerColor`、`CouiTextField.containerModifier/leadingIcon/shape/containerColor`、`CouiBentoActionCard.isPrimary`（调用方恒传 `false`，同步移除 `DashboardScreen` 两处 `isPrimary = false`）；默认视觉参数（72dp/44dp/12dp 圆角/surface 底色等）保持不变。
+
 ---
 
 ## 六、追加记录规范（供其他模型 / 开发者）
@@ -489,6 +520,7 @@
 | 样式调整 ⑬ | 2027-01-01 | `CouiRow` / `CouiSwitchRow` 默认最小高度与设置页 WebDAV 备份/恢复行高度统一调整为 `70.dp`（主页显式 `80.dp` 保持不变） | 待提交 |
 | 修复 ⑭ | 2027-01-01 | 修复 M17（页面滑动与底部导航栏实时联动，消除松手回弹与选中态迟滞） | 待提交 |
 | 修复 ⑮ | 2027-01-01 | 修复 L25（统一输入框/搜索栏/按钮/右侧数值字体令牌） | 待提交 |
+| 清理 ⑯ | 2027-01-02 | 清理遗漏无用代码（L26：死参数、零引用调色板字段、Coui 组件零调用参数与死分支）；登记 D8/D9 | 待提交 |
 
 ---
 

@@ -12,6 +12,7 @@
 /local.properties
 local.properties
 .idea/
+.workbuddy-ai/
 
 # Secrets & signing credentials — never commit
 .env

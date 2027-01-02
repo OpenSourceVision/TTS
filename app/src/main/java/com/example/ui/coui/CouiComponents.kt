@@ -133,7 +133,6 @@ private fun Modifier.couiPressScale(
 fun CouiLargeHeader(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = CouiTheme.colors
@@ -158,16 +157,6 @@ fun CouiLargeHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -195,8 +184,6 @@ fun CouiCard(
     modifier: Modifier = Modifier,
     containerColor: Color = CouiTheme.colors.surface,
     shape: RoundedCornerShape = CouiCardShape,
-    border: BorderStroke? = null,
-    fillHeight: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -211,13 +198,11 @@ fun CouiCard(
         shape = shape,
         color = containerColor,
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
-        border = border
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .then(
                     if (onClick != null && interactionSource != null) {
                         Modifier.clickable(
@@ -252,7 +237,6 @@ fun CouiIconButton(
     contentDescription: String,
     modifier: Modifier = Modifier,
     tint: Color = CouiTheme.colors.textPrimary,
-    containerColor: Color = Color.Transparent,
     iconSize: Dp = 22.dp
 ) {
     Box(
@@ -260,10 +244,6 @@ fun CouiIconButton(
             .minimumInteractiveComponentSize()
             .size(40.dp)
             .clip(CircleShape)
-            .then(
-                if (containerColor != Color.Transparent) Modifier.background(containerColor)
-                else Modifier
-            )
             .clickable(onClick = onClick, role = Role.Button),
         contentAlignment = Alignment.Center
     ) {
@@ -281,17 +261,11 @@ fun CouiSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     interactive: Boolean = true
 ) {
     val colors = CouiTheme.colors
     val trackColor by animateColorAsState(
-        targetValue = when {
-            !enabled && checked -> colors.primary.copy(alpha = 0.4f)
-            !enabled -> colors.switchTrackOff.copy(alpha = 0.5f)
-            checked -> colors.primary
-            else -> colors.switchTrackOff
-        },
+        targetValue = if (checked) colors.primary else colors.switchTrackOff,
         animationSpec = tween(durationMillis = 180),
         label = "couiSwitchTrack"
     )
@@ -310,7 +284,6 @@ fun CouiSwitch(
                 .minimumInteractiveComponentSize()
                 .toggleable(
                     value = checked,
-                    enabled = enabled,
                     role = Role.Switch,
                     onValueChange = onCheckedChange
                 )
@@ -347,17 +320,13 @@ fun CouiRow(
     endValue: String? = null,
     showArrow: Boolean = true,
     isDropdown: Boolean = false,
-    leadingIcon: ImageVector? = null,
-    leadingTint: Color = CouiTheme.colors.primary,
-    minHeight: Dp = 72.dp,
-    onClick: (() -> Unit)? = null,
-    trailingContent: (@Composable () -> Unit)? = null
+    onClick: (() -> Unit)? = null
 ) {
     val colors = CouiTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = minHeight)
+            .defaultMinSize(minHeight = 72.dp)
             .then(
                 if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
             )
@@ -369,23 +338,6 @@ fun CouiRow(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leadingIcon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(leadingTint.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = null,
-                        tint = leadingTint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -418,9 +370,7 @@ fun CouiRow(
                     modifier = Modifier.widthIn(max = 150.dp)
                 )
             }
-            if (trailingContent != null) {
-                trailingContent()
-            } else if (showArrow) {
+            if (showArrow) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     imageVector = if (isDropdown) Icons.Rounded.UnfoldMore else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -442,7 +392,6 @@ fun CouiSwitchRow(
     summary: String? = null,
     leadingIcon: ImageVector? = null,
     leadingTint: Color = CouiTheme.colors.primary,
-    leadingContent: (@Composable () -> Unit)? = null,
     minHeight: Dp = 72.dp,
     switchModifier: Modifier = Modifier
 ) {
@@ -464,10 +413,7 @@ fun CouiSwitchRow(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leadingContent != null) {
-                leadingContent()
-                Spacer(modifier = Modifier.width(12.dp))
-            } else if (leadingIcon != null) {
+            if (leadingIcon != null) {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -526,8 +472,7 @@ fun CouiActionButton(
     modifier: Modifier = Modifier,
     variant: CouiButtonVariant = CouiButtonVariant.Primary,
     enabled: Boolean = true,
-    icon: ImageVector? = null,
-    height: Dp = 44.dp
+    icon: ImageVector? = null
 ) {
     val colors = CouiTheme.colors
     val containerColor = when (variant) {
@@ -565,7 +510,7 @@ fun CouiActionButton(
         modifier = modifier
             .widthIn(min = 58.dp)
             .couiPressScale(interactionSource, pressedScale = 0.92f)
-            .heightIn(min = height)
+            .heightIn(min = 44.dp)
     ) {
         if (icon != null) {
             Icon(
@@ -599,8 +544,6 @@ fun CouiTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    containerModifier: Modifier = Modifier,
-    fillHeight: Boolean = false,
     label: String? = null,
     placeholder: String? = null,
     supportingText: String? = null,
@@ -611,10 +554,7 @@ fun CouiTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
-    leadingIcon: (@Composable () -> Unit)? = null,
-    style: CouiTextFieldStyle = CouiTextFieldStyle.Line,
-    shape: RoundedCornerShape = CouiInnerShape,
-    containerColor: Color = CouiTheme.colors.surface
+    style: CouiTextFieldStyle = CouiTextFieldStyle.Line
 ) {
     val colors = CouiTheme.colors
     var isFocused by remember { mutableStateOf(false) }
@@ -658,10 +598,6 @@ fun CouiTextField(
                         .padding(vertical = if (singleLine) 10.dp else 8.dp),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
                 ) {
-                    if (leadingIcon != null) {
-                        leadingIcon()
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
                     Box(modifier = Modifier.weight(1f)) {
                         if (value.isEmpty() && !placeholderText.isNullOrBlank()) {
                             Text(
@@ -694,7 +630,7 @@ fun CouiTextField(
     }
 
     when (style) {
-        CouiTextFieldStyle.Line -> Column(modifier = containerModifier.fillMaxWidth()) {
+        CouiTextFieldStyle.Line -> Column(modifier = Modifier.fillMaxWidth()) {
             field()
             Box(
                 modifier = Modifier
@@ -705,10 +641,10 @@ fun CouiTextField(
             supporting()
         }
         CouiTextFieldStyle.InputView -> Box(
-            modifier = containerModifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(containerColor)
+                .clip(CouiInnerShape)
+                .background(colors.surface)
         ) {
             Column(
                 modifier = Modifier
@@ -1254,16 +1190,15 @@ fun CouiBentoMetricCard(
 fun CouiBentoActionCard(
     title: String,
     icon: ImageVector,
-    isPrimary: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     minHeight: Dp = 72.dp
 ) {
     val colors = CouiTheme.colors
-    val containerColor = if (isPrimary) colors.primary else colors.surface
-    val contentColor = if (isPrimary) colors.onPrimary else colors.textPrimary
-    val iconTint = if (isPrimary) colors.onPrimary else colors.primary
-    val iconBg = if (isPrimary) Color.White.copy(alpha = 0.2f) else colors.tertiaryContainer
+    val containerColor = colors.surface
+    val contentColor = colors.textPrimary
+    val iconTint = colors.primary
+    val iconBg = colors.tertiaryContainer
 
     CouiCard(
         modifier = modifier,
