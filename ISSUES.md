@@ -42,6 +42,7 @@
 | M15 | 中 | `TtsPreviewPlayer` 5 秒初始化看门狗未在 `onInit` 成功后取消，长文本试听超 5 秒会被误中断 | ✅ 已修复 `ee00f07` |
 | M16 | 中 | `SettingsScreen` 本地备份导入未限制文件大小，主线程读取大文件存在 OOM / ANR 风险 | ✅ 已修复（待提交） |
 | M17 | 中 | 页面滑动与底部导航栏指示器不联动、松手回弹及选中态迟滞 | ✅ 已修复（待提交） |
+| M18 | 中 | 系统切换深/浅色模式时 Activity 重建卡页面且重置回主页 | ✅ 已修复（待提交） |
 | L1 | 低 | 重复导入生成多条引擎记录（id 漂移） | ✅ 已修复 `7fd2265` |
 | L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | ✅ 已修复 `16d4628`（复核后二次修复） |
 | L3 | 低 | 外部 HTTP 直传 rate=4.01–5.0 语义重叠 | ⚖️ 维持现状 |
@@ -75,6 +76,7 @@
 | L25 | 低 | 字体令牌细微不一致（输入框/搜索栏硬编码 `sp`、WebDAV 按钮 `15.sp`、主页右侧数值 `15.sp`） | ✅ 已修复（待提交） |
 | D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
 | L26 | 低 | 遗漏无用代码：`process`/`handleSynthesizeFailure` 死参数、`onErrorContainer` 零引用字段、Coui 组件 12 个零调用参数与死分支 | ✅ 已修复（待提交） |
+| L27 | 低 | 主页「朗读测试」输入框（`InputView`）在白/深灰卡片内无边框导致边界不明显 | ✅ 已修复（待提交） |
 | D8 | 低 | 构建配置模板残留（secrets/google-services 插件、`.env.example`、注释依赖、未引用 catalog 条目、无源码的 androidTest 依赖） | 🕐 未处理 |
 | D9 | 低 | `LogsScreen` 旧状态分支 `PARTIAL_SUCCESS` / `SENTENCE_FAILED` 当前无写入方 | 🕐 未处理（决策：保留兼容历史日志） |
 
@@ -263,6 +265,14 @@
 - **位置**：`MainActivity.kt`（`dragPositionProvider` / `displayTab` / `LaunchedEffect(selectedTab)`）
 - **现象**：滑动切换页面时，松手瞬间 `isDraggedState.value` 立即变 `false`，`dragPositionProvider` 返回 `null` 后指示器回弹到旧 Tab，直到 `settledPage` 完全结束才切换；图标/文字选中态同样等到 `settledPage` 才变色，体感明显不联动与迟滞。
 - **修复**：布局阶段 `dragPositionProvider` 持续跟踪 `pagerState.currentPage + currentPageOffsetFraction`（涵盖拖动、惯性滑行与回弹），仅在多页点击跳转（`abs > 1`）时使用同步 `Animatable` 避免瞬移；`displayTab` 通过 `derivedStateOf` 读取 `pagerState.currentPage`（或点击跳转时的 `navigationStack.last()`）实现过半即切。
+
+### M18 系统切换深/浅色模式时 Activity 重建卡页面且重置回主页
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`AndroidManifest.xml`（`MainActivity`）；`Theme.kt`（`LocalCouiColors` / `SideEffect`）；`MainActivity.kt`（`navigationStack`）
+- **现象**：切换系统深/浅色模式时页面明显卡顿，且在非主页 Tab 时会直接重置回「主页」。
+- **根因**：`MainActivity` 未声明 `android:configChanges="uiMode"`，叠加 `beyondViewportPageCount = 3` 导致整颗 Activity 与 4 个页面同步重建；`LocalCouiColors` 使用 `staticCompositionLocalOf` 会强制全树重组；`navigationStack` 未用 `rememberSaveable`。
+- **修复**：Manifest 补齐 `android:configChanges="uiMode"` 原地切换主题；`LocalCouiColors` 改为 `compositionLocalOf` 并在 `SideEffect` 同步窗口底色；`navigationStack` 改为 `rememberSaveable(stateSaver = listSaver(...))`。
 
 ---
 
@@ -483,6 +493,13 @@
   3. `CouiColorPalette.onErrorContainer`：零引用字段，从调色板数据类及明/暗两套实例移除（`CouiOnErrorContainer*` 色值仍被 Material `ColorScheme` 使用，保留）；
   4. `CouiComponents` 零调用参数与死分支：`CouiLargeHeader.subtitle`、`CouiCard.border`、`CouiRow.leadingIcon/leadingTint/minHeight/trailingContent`、`CouiSwitchRow.leadingContent`、`CouiSwitch.enabled`、`CouiIconButton.containerColor`、`CouiTextField.containerModifier/leadingIcon/shape/containerColor`、`CouiBentoActionCard.isPrimary`（调用方恒传 `false`，同步移除 `DashboardScreen` 两处 `isPrimary = false`）；默认视觉参数（72dp/44dp/12dp 圆角/surface 底色等）保持不变。
 
+### L27 「朗读测试」输入框（`InputView`）缺少边框
+
+- **状态**：✅ 已修复（待提交）
+- **位置**：`CouiComponents.kt`（`CouiTextField` `CouiTextFieldStyle.InputView` 分支）
+- **现象**：主页「朗读测试」卡片内的输入框与外层 `CouiCard` 同为 `colors.surface` 且无边框，视觉边界不明显。
+- **修复**：为 `InputView` 容器增加圆角边框（默认 `1.dp` `colors.cardBorder`，聚焦 `1.25.dp` `colors.primary`，错误 `1.25.dp` `colors.error`，带 150ms 过渡动画）。
+
 ---
 
 ## 六、追加记录规范（供其他模型 / 开发者）
@@ -521,6 +538,9 @@
 | 修复 ⑭ | 2027-01-01 | 修复 M17（页面滑动与底部导航栏实时联动，消除松手回弹与选中态迟滞） | 待提交 |
 | 修复 ⑮ | 2027-01-01 | 修复 L25（统一输入框/搜索栏/按钮/右侧数值字体令牌） | 待提交 |
 | 清理 ⑯ | 2027-01-02 | 清理遗漏无用代码（L26：死参数、零引用调色板字段、Coui 组件零调用参数与死分支）；登记 D8/D9 | 待提交 |
+| 修复 ⑰ | 2027-01-01 | 修复 M18（补 `configChanges="uiMode"`、`compositionLocalOf`、窗口底色同步、`navigationStack` 持久化）与 L27（朗读测试输入框加圆角边框与聚焦态动画） | 待提交 |
+| 文案调整 ⑱ | 2027-01-01 | 设置页「启动时自动开启服务」精简为「自动开启服务」（行为与 testTag 不变） | 待提交 |
+| 文案调整 ⑲ | 2027-01-01 | 设置页「忽略电池优化」改为「允许后台运行」（行为与 testTag 不变） | 待提交 |
 
 ---
 

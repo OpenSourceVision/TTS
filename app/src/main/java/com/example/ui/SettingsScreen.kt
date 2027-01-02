@@ -209,7 +209,7 @@ fun SettingsScreen(
 
         CouiCard(shape = CouiGroupCardShape) {
             CouiSwitchRow(
-                title = "忽略电池优化",
+                title = "允许后台运行",
                 checked = isBatteryOptimizing,
                 onCheckedChange = {
                     viewModel.requestIgnoreBatteryOptimizations(context)
@@ -220,7 +220,7 @@ fun SettingsScreen(
             CouiHairlineDivider(insetStart = 16.dp)
 
             CouiSwitchRow(
-                title = "启动时自动开启服务",
+                title = "自动开启服务",
                 checked = settings.autoStartServer,
                 onCheckedChange = { enabled ->
                     viewModel.updateSettings(settings.copy(autoStartServer = enabled))

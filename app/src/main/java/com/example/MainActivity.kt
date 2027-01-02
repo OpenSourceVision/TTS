@@ -40,6 +40,8 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,7 +130,12 @@ fun MainApp(
     MyApplicationTheme(
         darkTheme = darkTheme
     ) {
-        var navigationStack by remember { mutableStateOf(listOf(initialTab)) }
+        var navigationStack by rememberSaveable(
+            stateSaver = listSaver<List<Int>, Int>(
+                save = { it },
+                restore = { if (it.isEmpty()) listOf(initialTab) else it }
+            )
+        ) { mutableStateOf(listOf(initialTab)) }
         val selectedTab = navigationStack.last()
 
         BackHandler(enabled = navigationStack.size > 1) {

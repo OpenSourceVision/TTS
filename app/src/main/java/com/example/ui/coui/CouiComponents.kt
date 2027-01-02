@@ -640,27 +640,44 @@ fun CouiTextField(
             )
             supporting()
         }
-        CouiTextFieldStyle.InputView -> Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(CouiInnerShape)
-                .background(colors.surface)
-        ) {
-            Column(
+        CouiTextFieldStyle.InputView -> {
+            val inputBorderColor by animateColorAsState(
+                targetValue = when {
+                    isError -> colors.error
+                    isFocused -> colors.primary
+                    else -> colors.cardBorder
+                },
+                animationSpec = tween(150),
+                label = "couiInputViewBorderColor"
+            )
+            val inputBorderWidth by animateDpAsState(
+                targetValue = if (isFocused || isError) 1.25.dp else 1.dp,
+                animationSpec = tween(150),
+                label = "couiInputViewBorderWidth"
+            )
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .clip(CouiInnerShape)
+                    .background(colors.surface)
+                    .border(inputBorderWidth, inputBorderColor, CouiInnerShape)
             ) {
-                if (!label.isNullOrBlank()) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (isError) colors.error else colors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    if (!label.isNullOrBlank()) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (isError) colors.error else colors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
+                    field()
+                    supporting()
                 }
-                field()
-                supporting()
             }
         }
     }
