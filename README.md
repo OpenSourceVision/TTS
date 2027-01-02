@@ -11,12 +11,6 @@
 [![CI](https://github.com/OpenSourceVision/TTS/actions/workflows/build-release.yml/badge.svg)](https://github.com/OpenSourceVision/TTS/actions/workflows/build-release.yml)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-<br>
-
-| 控制台 | 实时日志 | 发音规则 | 系统设置 |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/dashboard.png" width="200" alt="控制台"/> | <img src="docs/screenshots/logs.png" width="200" alt="实时日志"/> | <img src="docs/screenshots/rules.png" width="200" alt="发音规则"/> | <img src="docs/screenshots/settings.png" width="200" alt="系统设置"/> |
-
 </div>
 
 ---
@@ -28,6 +22,12 @@
 - **发音规则** — 字面量 + 正则替换（长词优先）、捕获组引用、快照 + LRU 缓存
 - **高性能与保活** — Ktor CIO + Room Flow 内存快照，前台服务 + 电池优化白名单
 - **长文本友好** — 超时预算按分段数自动放大（上限 3 分钟），WAV 无缝拼接
+
+## 界面预览
+
+| 控制台 | 实时日志 | 发音规则 | 系统设置 |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/dashboard.png" width="200" alt="控制台"/> | <img src="docs/screenshots/logs.png" width="200" alt="实时日志"/> | <img src="docs/screenshots/rules.png" width="200" alt="发音规则"/> | <img src="docs/screenshots/settings.png" width="200" alt="系统设置"/> |
 
 ---
 
