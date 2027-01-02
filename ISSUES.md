@@ -10,7 +10,7 @@
 - 🕐 未处理 — 待办，含建议方案
 - 📌 已确认无需修复 — 经核实为误报或预期行为
 
-**最近更新**：2027-01-02（基准提交 `e070b37`；含本地已验证改动 `待提交`）
+**最近更新**：2027-01-02（基准提交 `c0061cb`；代码改动全部已提交，仅本轮台账回填未提交）
 
 ---
 
@@ -22,7 +22,7 @@
 | H2 | 高 | 表单启发式误判 `e=mc2` / `s=100，…` 类正文 | ✅ 已修复 `7fd2265` |
 | H3 | 高 | GET 模板正文含 `#` 被截断 / POST 模板 JSON 转义破坏 | ✅ 已修复 `c7d9992` |
 | H4 | 高 | 二次 URL 解码与 `+` 误转空格（启发式副作用） | ⚖️ 维持现状 |
-| H5 | 高 | `ACCESS_NETWORK_STATE` 缺失导致局域网 IP 获取失效 | ✅ 已修复 `e8b6afe`（后续已按用户决策移除局域网功能，待提交） |
+| H5 | 高 | `ACCESS_NETWORK_STATE` 缺失导致局域网 IP 获取失效 | ✅ 已修复 `e8b6afe`（后续按用户决策移除局域网功能 `13f2b5b`） |
 | H6 | 高 | Legado `{{speakSpeed}}`（倍率×10）被 `>40→/100` 分档错算（5.0x→0.5x） | ✅ 已修复 `b0e0369` |
 | H7 | 高 | `webdavPassword` 明文写入公共目录 `Download/TTS/tts_backup.json` 与云端 `webdav_config.json` | 📌 已确认无需修复（用户决策） |
 | M1 | 中 | 应用内「一键导入 / 复制」concurrentRate=100 与 README 不一致 | ✅ 已修复 `1747df8` |
@@ -40,9 +40,9 @@
 | M13 | 中 | `SettingsScreen` WebDAV 弹窗草稿被无关设置覆盖且备份/恢复未互斥 | ✅ 已修复 `16d4628` |
 | M14 | 中 | `LogsScreen` 静音兜底与已中断日志底部仍显示红色「异常」卡片 | ✅ 已修复 `16d4628` |
 | M15 | 中 | `TtsPreviewPlayer` 5 秒初始化看门狗未在 `onInit` 成功后取消，长文本试听超 5 秒会被误中断 | ✅ 已修复 `ee00f07` |
-| M16 | 中 | `SettingsScreen` 本地备份导入未限制文件大小，主线程读取大文件存在 OOM / ANR 风险 | ✅ 已修复（待提交） |
-| M17 | 中 | 页面滑动与底部导航栏指示器不联动、松手回弹及选中态迟滞 | ✅ 已修复（待提交） |
-| M18 | 中 | 系统切换深/浅色模式时 Activity 重建卡页面且重置回主页 | ✅ 已修复（待提交） |
+| M16 | 中 | `SettingsScreen` 本地备份导入未限制文件大小，主线程读取大文件存在 OOM / ANR 风险 | ✅ 已修复 `13f2b5b` |
+| M17 | 中 | 页面滑动与底部导航栏指示器不联动、松手回弹及选中态迟滞 | ✅ 已修复 `ad679f2` |
+| M18 | 中 | 系统切换深/浅色模式时 Activity 重建卡页面且重置回主页 | ✅ 已修复 `c0061cb` |
 | L1 | 低 | 重复导入生成多条引擎记录（id 漂移） | ✅ 已修复 `7fd2265` |
 | L2 | 低 | `text/plain` 正文为合法 JSON 对象（`{"a":1}`）→ 400 | ✅ 已修复 `16d4628`（复核后二次修复） |
 | L3 | 低 | 外部 HTTP 直传 rate=4.01–5.0 语义重叠 | ⚖️ 维持现状 |
@@ -68,15 +68,15 @@
 | L17 | 低 | `SettingsScreen` WebDAV 输入框逐键 `.trim()` 导致跳光标 | ✅ 已修复 `16d4628` |
 | L18 | 低 | `TextRuleProcessor` `$i` 反向替换可链式误替；`cachedSilenceWav` 缺 `@Volatile` | ✅ 已修复 `16d4628` |
 | L19 | 低 | `SettingsScreen` 移除语言行后“通用”卡片底部遗留多余分隔线 | ✅ 已修复 `ee00f07` |
-| L20 | 低 | `TextRuleProcessor` / `RulesScreen` 热路径重复编译正则 | ✅ 已修复（待提交） |
-| L21 | 低 | `DashboardScreen` 语速输入允许多个小数点且语速/端口越界或无效时静默兜底无提示 | ✅ 已修复（待提交） |
-| L22 | 低 | `WebDavHelper.uploadFile` 未统一 trim URL 且 `fileName` 含子目录时未创建父目录 | ✅ 已修复（待提交） |
-| L23 | 低 | `SettingsScreen` `auto_start_server_switch` 语义与仪表盘原局域网开关易混 / testTag 补齐 | ✅ 已修复（待提交，局域网开关随后已移除） |
-| L24 | 低 | `CouiComponents` `CouiSwitchRow` 内外层重复开关语义（无障碍双焦点） | ✅ 已修复（待提交） |
-| L25 | 低 | 字体令牌细微不一致（输入框/搜索栏硬编码 `sp`、WebDAV 按钮 `15.sp`、主页右侧数值 `15.sp`） | ✅ 已修复（待提交） |
+| L20 | 低 | `TextRuleProcessor` / `RulesScreen` 热路径重复编译正则 | ✅ 已修复 `13f2b5b` |
+| L21 | 低 | `DashboardScreen` 语速输入允许多个小数点且语速/端口越界或无效时静默兜底无提示 | ✅ 已修复 `13f2b5b` |
+| L22 | 低 | `WebDavHelper.uploadFile` 未统一 trim URL 且 `fileName` 含子目录时未创建父目录 | ✅ 已修复 `13f2b5b` |
+| L23 | 低 | `SettingsScreen` `auto_start_server_switch` 语义与仪表盘原局域网开关易混 / testTag 补齐 | ✅ 已修复 `13f2b5b`（局域网开关随后已移除） |
+| L24 | 低 | `CouiComponents` `CouiSwitchRow` 内外层重复开关语义（无障碍双焦点） | ✅ 已修复 `13f2b5b` |
+| L25 | 低 | 字体令牌细微不一致（输入框/搜索栏硬编码 `sp`、WebDAV 按钮 `15.sp`、主页右侧数值 `15.sp`） | ✅ 已修复 `ad679f2`（COUI 17 字阶对齐 `e070b37`） |
 | D7 | 低 | 引擎 rate/pitch 每句仍走 setSpeechRate / setPitch IPC | ✅ 已修复 `e2f71ec` |
-| L26 | 低 | 遗漏无用代码：`process`/`handleSynthesizeFailure` 死参数、`onErrorContainer` 零引用字段、Coui 组件 12 个零调用参数与死分支 | ✅ 已修复（待提交） |
-| L27 | 低 | 主页「朗读测试」输入框（`InputView`）在白/深灰卡片内无边框导致边界不明显 | ✅ 已修复（待提交） |
+| L26 | 低 | 遗漏无用代码：`process`/`handleSynthesizeFailure` 死参数、`onErrorContainer` 零引用字段、Coui 组件 12 个零调用参数与死分支 | ✅ 已修复 `915e5b2` |
+| L27 | 低 | 主页「朗读测试」输入框（`InputView`）在白/深灰卡片内无边框导致边界不明显 | ✅ 已修复 `c0061cb` |
 | D8 | 低 | 构建配置模板残留（secrets/google-services 插件、`.env.example`、注释依赖、未引用 catalog 条目、无源码的 androidTest 依赖） | 🕐 未处理 |
 | D9 | 低 | `LogsScreen` 旧状态分支 `PARTIAL_SUCCESS` / `SENTENCE_FAILED` 当前无写入方 | 🕐 未处理（决策：保留兼容历史日志） |
 
@@ -126,7 +126,7 @@
 - **位置**：`AndroidManifest.xml`；`LegadoConfigHelper.getWifiIpAddress`
 - **原问题**：`ConnectivityManager.getActiveNetwork` 需要该权限；缺失时运行时抛 SecurityException 被 try/catch 吞掉，**静默回退 127.0.0.1**——仪表盘「局域网导入」功能实际从未生效。
 - **修复**：Manifest 添加 `<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />`（normal 级别，无需运行时授权）。
-- **后续变更**（待提交）：经用户确认本项目无需局域网转发模式，已移除 `useLanIp` UI 开关、`LegadoConfigHelper.getWifiIpAddress` 及 `AndroidManifest.xml` 中的 `ACCESS_NETWORK_STATE` 权限，复制/导入统一使用 `127.0.0.1`。
+- **后续变更**（`13f2b5b`）：经用户确认本项目无需局域网转发模式，已移除 `useLanIp` UI 开关、`LegadoConfigHelper.getWifiIpAddress` 及 `AndroidManifest.xml` 中的 `ACCESS_NETWORK_STATE` 权限，复制/导入统一使用 `127.0.0.1`。
 
 ### H6 Legado `{{speakSpeed}}` 语义错算（5.0x → 0.5x）
 
@@ -191,7 +191,7 @@
 
 - **状态**：✅ 已修复（`c7d9992`）
 - **修复**：`TtsEngineController` 缓存 `appliedLanguage`，仅在目标语言（含中文→SIMPLIFIED_CHINESE，否则系统默认）变化时调用；引擎重建 / 切换 / shutdown 时重置。
-- **残留**：`setSpeechRate` / `setPitch` 仍逐句调用（见 D7），改动收益更小、风险更高（速率参数更频繁变化），暂缓。
+- **关联**：`setSpeechRate` / `setPitch` 的逐句 IPC 同样已由 `appliedRate` / `appliedPitch` 缓存消除（见 D7，`e2f71ec`）。
 
 ### M8 导航栏指示器拖动时逐帧重组
 
@@ -254,21 +254,21 @@
 
 ### M16 `SettingsScreen` 本地备份导入缺大小上限与 IO 调度
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`13f2b5b`）
 - **位置**：`SettingsScreen.kt`（`MAX_IMPORT_FILE_BYTES` / `fileImportLauncher`）
 - **现象**：通过 `OpenDocument` 选择备份文件时无大小限制，直接读取易在误选大文件时引发 OOM 或界面卡顿。
 - **修复**：新增 `MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024`（5MB），改为在 `Dispatchers.IO` 中按 8KB 分块读取并在超限时立即中止提示，显式按 UTF-8 解码。
 
 ### M17 页面滑动与底部导航栏指示器不联动、松手回弹及选中态迟滞
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`ad679f2`）
 - **位置**：`MainActivity.kt`（`dragPositionProvider` / `displayTab` / `LaunchedEffect(selectedTab)`）
 - **现象**：滑动切换页面时，松手瞬间 `isDraggedState.value` 立即变 `false`，`dragPositionProvider` 返回 `null` 后指示器回弹到旧 Tab，直到 `settledPage` 完全结束才切换；图标/文字选中态同样等到 `settledPage` 才变色，体感明显不联动与迟滞。
 - **修复**：布局阶段 `dragPositionProvider` 持续跟踪 `pagerState.currentPage + currentPageOffsetFraction`（涵盖拖动、惯性滑行与回弹），仅在多页点击跳转（`abs > 1`）时使用同步 `Animatable` 避免瞬移；`displayTab` 通过 `derivedStateOf` 读取 `pagerState.currentPage`（或点击跳转时的 `navigationStack.last()`）实现过半即切。
 
 ### M18 系统切换深/浅色模式时 Activity 重建卡页面且重置回主页
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`c0061cb`）
 - **位置**：`AndroidManifest.xml`（`MainActivity`）；`Theme.kt`（`LocalCouiColors` / `SideEffect`）；`MainActivity.kt`（`navigationStack`）
 - **现象**：切换系统深/浅色模式时页面明显卡顿，且在非主页 Tab 时会直接重置回「主页」。
 - **根因**：`MainActivity` 未声明 `android:configChanges="uiMode"`，叠加 `beyondViewportPageCount = 3` 导致整颗 Activity 与 4 个页面同步重建；`LocalCouiColors` 使用 `staticCompositionLocalOf` 会强制全树重组；`navigationStack` 未用 `rememberSaveable`。
@@ -388,44 +388,44 @@
 
 ### L20 `TextRuleProcessor` / `RulesScreen` 热路径重复编译正则
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`13f2b5b`）
 - **位置**：`TextRuleProcessor.kt`（`CAPTURE_GROUP_REGEX`）；`RulesScreen.kt`（`GROUP_SPLIT_REGEX`）
 - **现象**：规则替换与分组名拆分在循环/高频调用中重复创建 `Regex` 对象。
 - **修复**：将 `CAPTURE_GROUP_REGEX` 与 `GROUP_SPLIT_REGEX` 提升为顶层/对象级复用常量。
 
 ### L21 `DashboardScreen` 语速输入小数点过滤与弹窗越界提示缺失
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`13f2b5b`）
 - **位置**：`DashboardScreen.kt`（语速 / 端口弹窗）
 - **现象**：语速输入框未限制单个小数点；输入非法或越界语速/端口点确定时静默回退，无提示。
 - **修复**：过滤仅保留首个 `.`；语速与端口格式无效或超出范围时通过 `Toast` 提示实际采用的数值。
 
 ### L22 `WebDavHelper.uploadFile` URL trim 与子目录创建缺失
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`13f2b5b`）
 - **位置**：`WebDavHelper.kt`（`createDirectory` / `uploadFile` / `downloadFile`）
 - **现象**：上传前未统一对 `url` 执行 `trim()`；当 `fileName` 包含 `/` 子路径时仅创建 `dirName`，可能导致 PUT 404/409。
 - **修复**：统一 `url.trim()`，并在 `uploadFile` 中合并 `dirName` 与 `fileName` 的父目录段一并调用 `createDirectory`。
 
 ### L23 `SettingsScreen` 开关语义清晰化
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`13f2b5b`）
 - **位置**：`SettingsScreen.kt`（`auto_start_server_switch`）
-- **说明**：保留「后台」卡片中的 `启动时自动开启服务` 开关及 `auto_start_server_switch` 标识；原主页局域网地址开关已按用户决策在清理轮次 ⑪ 移除。
+- **说明**：保留「后台」卡片中的「自动开启服务」开关及 `auto_start_server_switch` 标识（文案调整 ⑱）；原主页局域网地址开关已按用户决策在清理轮次 ⑪ 移除。
 
 ### L24 `CouiSwitch` 与 `CouiSwitchRow` 重复开关交互语义
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`13f2b5b`）
 - **位置**：`CouiComponents.kt`（`CouiSwitch` 的 `interactive` 参数）
 - **现象**：`CouiSwitchRow` 整行与内部 `CouiSwitch` 同时具备 `Role.Switch` / `toggleable`，导致无障碍双焦点。
 - **修复**：为 `CouiSwitch` 新增 `interactive: Boolean = true` 参数，在行级可切换容器中传入 `interactive = false`，保留单一无障碍开关语义。
 
 ### L25 字体令牌细微不一致
 
-- **状态**：✅ 已修复（待提交）
-- **位置**：`CouiComponents.kt`（`CouiTextField` / `CouiSearchBar` / `CouiBentoMetricCard`）；`SettingsScreen.kt`（WebDAV「备份 / 恢复」按钮）
+- **状态**：✅ 已修复（`ad679f2`；后续 `e070b37` 按 COUI 17 官方字阶统一重映射）
+- **位置**：`CouiComponents.kt`（`CouiTextField` / `CouiSearchBar` / `CouiBentoMetricCard`）；`SettingsScreen.kt`（WebDAV「备份 / 恢复」按钮）；`ui/theme/Type.kt`
 - **现象**：输入框与搜索栏硬编码 `15.sp`（且行高 `22.sp` vs `20.sp` 不一致）；WebDAV 操作按钮使用 `bodyLarge`（`15.sp`）而通用按钮使用 `labelLarge`（`14.sp`）；主页语速/端口右侧取值使用 `bodyLarge`（`15.sp`）而设置页行右侧取值使用 `bodySmall`（`13.sp`）。
-- **修复**：输入框与搜索栏统一复用 `MaterialTheme.typography.bodyMedium`（移除硬编码 `sp` 及未使用导入）；WebDAV「备份 / 恢复」统一改为 `labelLarge`；主页 `CouiBentoMetricCard` 右侧取值统一改为 `bodySmall` 并保留 `tnum`。
+- **修复**：初轮统一输入框与搜索栏复用 `bodyMedium`、WebDAV 按钮改 `labelLarge`、主页 `CouiBentoMetricCard` 右侧取值改 `bodySmall`；随后 `e070b37` 将 `Typography` 对齐 COUI 17 字阶（`bodyLarge` 16sp、`bodyMedium` 14sp、`bodySmall` 13sp、`labelLarge` 16sp Medium），`CouiTextField` 采用 `bodyLarge`（COUI body1 16sp）、`CouiActionButton` 采用 `labelLarge`（COUI button 16sp Medium）、`CouiSearchBar` 显式 15sp/17.4sp（COUI InputField 规范），全项目不再散落任意 `sp` 硬编码。
 
 ---
 
@@ -486,7 +486,7 @@
 
 ### L26 遗漏无用代码清理（2027-01-02）
 
-- **状态**：✅ 已修复（待提交；`:app:testDebugUnitTest` 通过）
+- **状态**：✅ 已修复（`915e5b2`；`:app:testDebugUnitTest` 通过）
 - **清理内容**：
   1. `TextRuleProcessor.process`：移除带 `@Suppress("UNUSED_PARAMETER")` 的零调用 `context: Context? = null` 参数及 `Context` 导入；
   2. `TtsEngineController.handleSynthesizeFailure`：移除恒为 `null` 的 `tempFile` 参数及对应的死删除分支（临时文件清理已由 `performSingleSynthesis` 的 `finally` 统一负责）；
@@ -495,7 +495,7 @@
 
 ### L27 「朗读测试」输入框（`InputView`）缺少边框
 
-- **状态**：✅ 已修复（待提交）
+- **状态**：✅ 已修复（`c0061cb`）
 - **位置**：`CouiComponents.kt`（`CouiTextField` `CouiTextFieldStyle.InputView` 分支）
 - **现象**：主页「朗读测试」卡片内的输入框与外层 `CouiCard` 同为 `colors.surface` 且无边框，视觉边界不明显。
 - **修复**：为 `InputView` 容器增加圆角边框（默认 `1.dp` `colors.cardBorder`，聚焦 `1.25.dp` `colors.primary`，错误 `1.25.dp` `colors.error`，带 150ms 过渡动画）。
@@ -529,18 +529,20 @@
 | 批量修复 ⑥ | 2027-01-02 | 修复 M10–M14、L2、L13–L18、D7（测试通过） | `16d4628` / `e2f71ec` |
 | 外部审计 ⑦ | 2027-01-02 | 复核 ⑥：纠正 L16 虚假登记并补齐落地实现；登记 M15（看门狗误截断）、L19（遗留分隔线）并修复 | `ee00f07` |
 | 复核验证 ⑦ | 2027-01-01 | 核对 `16d4628` / `e2f71ec` 修复代码与 `ISSUES.md` 一致性（构建与定向单测通过；发现 L16 未落盘、新增 M15/L19） | — |
-| 修复 ⑧ | 2027-01-01 | 修复 M15（取消看门狗）、L16（1MB/256KB 轮转）、L19（移除多余分隔线），构建与单测通过 | 待提交 |
+| 修复 ⑧ | 2027-01-01 | 修复 M15（取消看门狗）、L16（1MB/256KB 轮转）、L19（移除多余分隔线），构建与单测通过 | `ee00f07` |
 | 全量自检 ⑨ | 2027-01-01 | 深审其余文件，登记 M16、L20–L24 | — |
-| 修复 ⑩ | 2027-01-01 | 修复 M16、L20–L24，并移除日志页空状态小字提示「开启服务后的请求与状态将在此显示」（构建与单测通过） | 待提交 |
-| 清理 ⑪ | 2027-01-01 | 按用户决策移除局域网地址相关代码/UI 及 `ACCESS_NETWORK_STATE`；主页服务开关/配置/转发卡片高度统一设为 `80.dp`（构建通过） | 待提交 |
+| 修复 ⑩ | 2027-01-01 | 修复 M16、L20–L24，并移除日志页空状态小字提示「开启服务后的请求与状态将在此显示」（构建与单测通过） | `13f2b5b` |
+| 清理 ⑪ | 2027-01-01 | 按用户决策移除局域网地址相关代码/UI 及 `ACCESS_NETWORK_STATE`；主页服务开关/配置/转发卡片高度统一设为 `80.dp`（构建通过） | `13f2b5b` |
 | 复核 ⑫ | 2027-01-01 | 核对本地代码与上述全部改动一致（代码零丢失）；发现 `ISSUES.md` 被外部覆盖回 `ee00f07`，补录 M16、L20–L24、H5 说明及轮次 ⑨–⑪ | — |
-| 样式调整 ⑬ | 2027-01-01 | `CouiRow` / `CouiSwitchRow` 默认最小高度与设置页 WebDAV 备份/恢复行高度统一调整为 `70.dp`（主页显式 `80.dp` 保持不变） | 待提交 |
-| 修复 ⑭ | 2027-01-01 | 修复 M17（页面滑动与底部导航栏实时联动，消除松手回弹与选中态迟滞） | 待提交 |
-| 修复 ⑮ | 2027-01-01 | 修复 L25（统一输入框/搜索栏/按钮/右侧数值字体令牌） | 待提交 |
-| 清理 ⑯ | 2027-01-02 | 清理遗漏无用代码（L26：死参数、零引用调色板字段、Coui 组件零调用参数与死分支）；登记 D8/D9 | 待提交 |
-| 修复 ⑰ | 2027-01-01 | 修复 M18（补 `configChanges="uiMode"`、`compositionLocalOf`、窗口底色同步、`navigationStack` 持久化）与 L27（朗读测试输入框加圆角边框与聚焦态动画） | 待提交 |
-| 文案调整 ⑱ | 2027-01-01 | 设置页「启动时自动开启服务」精简为「自动开启服务」（行为与 testTag 不变） | 待提交 |
-| 文案调整 ⑲ | 2027-01-01 | 设置页「忽略电池优化」改为「允许后台运行」（行为与 testTag 不变） | 待提交 |
+| 样式调整 ⑬ | 2027-01-01 | `CouiRow` / `CouiSwitchRow` 默认最小高度与设置页 WebDAV 备份/恢复行高度统一调整为 `70.dp`（主页显式 `80.dp` 保持不变） | `f837975` |
+| 修复 ⑭ | 2027-01-01 | 修复 M17（页面滑动与底部导航栏实时联动，消除松手回弹与选中态迟滞） | `ad679f2` |
+| 修复 ⑮ | 2027-01-01 | 修复 L25（统一输入框/搜索栏/按钮/右侧数值字体令牌） | `ad679f2` |
+| 清理 ⑯ | 2027-01-02 | 清理遗漏无用代码（L26：死参数、零引用调色板字段、Coui 组件零调用参数与死分支）；登记 D8/D9 | `915e5b2` |
+| 修复 ⑰ | 2027-01-01 | 修复 M18（补 `configChanges="uiMode"`、`compositionLocalOf`、窗口底色同步、`navigationStack` 持久化）与 L27（朗读测试输入框加圆角边框与聚焦态动画） | `c0061cb` |
+| 文案调整 ⑱ | 2027-01-01 | 设置页「启动时自动开启服务」精简为「自动开启服务」（行为与 testTag 不变） | `c0061cb` |
+| 文案调整 ⑲ | 2027-01-01 | 设置页「忽略电池优化」改为「允许后台运行」（行为与 testTag 不变） | `c0061cb` |
+| 样式对齐 ⑳ | 2027-01-02 | `e070b37` 将字体/色值/组件尺寸对齐 COUI 17（ColorOS 17）官方规范并刷新 Roborazzi 截图；`9ced39d` 修复 CI Release Notes UTF-8 中文；`e2a7d29` CI 移除公开 fallback keystore | `e070b37` / `9ced39d` / `e2a7d29` |
+| 台账回填 ㉑ | 2027-01-02 | 核对代码与台账一致性：回填全部「待提交」条目至真实提交哈希，修正 M7 残留描述与 L25 字体令牌说明 | 待提交 |
 
 ---
 
