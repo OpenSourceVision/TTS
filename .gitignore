@@ -27,3 +27,7 @@ Thumbs.db
 
 # Local backups
 _backup_*.zip
+
+# Local signing material
+signing-key.base64
+my-upload-key.jks
