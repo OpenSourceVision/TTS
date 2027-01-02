@@ -114,16 +114,16 @@ jobs:
           fi
 
           if [ -z "$COMMITS" ]; then
-            COMMITS="- 甯歌浼樺寲涓庨棶棰樹慨澶?
+            COMMITS="- 常规优化与问题修复"
           fi
 
           APK_SIZE=$(du -h "${{ env.UNIVERSAL_APK_PATH }}" | cut -f1)
 
           {
-            echo "**鏇存柊鍐呭**"
+            echo "**更新内容**"
             printf '%s\n' "$COMMITS"
             echo ""
-            echo "> 鐗堟湰 \`v${{ env.NEW_VERSION }}\` 路 澶у皬 \`${APK_SIZE}\`"
+            echo "> 版本 \`v${{ env.NEW_VERSION }}\` · 大小 \`${APK_SIZE}\`"
           } > release-notes.md
 
           cat release-notes.md
