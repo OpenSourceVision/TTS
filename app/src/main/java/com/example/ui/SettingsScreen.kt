@@ -354,7 +354,7 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(70.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 var syncingBackup by remember { mutableStateOf(false) }

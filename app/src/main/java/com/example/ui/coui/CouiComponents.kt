@@ -339,7 +339,7 @@ fun CouiRow(
     isDropdown: Boolean = false,
     leadingIcon: ImageVector? = null,
     leadingTint: Color = CouiTheme.colors.primary,
-    minHeight: Dp = 56.dp,
+    minHeight: Dp = 70.dp,
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
@@ -433,7 +433,7 @@ fun CouiSwitchRow(
     leadingIcon: ImageVector? = null,
     leadingTint: Color = CouiTheme.colors.primary,
     leadingContent: (@Composable () -> Unit)? = null,
-    minHeight: Dp = 56.dp,
+    minHeight: Dp = 70.dp,
     switchModifier: Modifier = Modifier
 ) {
     val colors = CouiTheme.colors
