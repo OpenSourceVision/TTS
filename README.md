@@ -96,7 +96,7 @@ cd TTS
 | 类型 | 应用 | 特点 |
 |---|---|---|
 | 阅读应用 | **[Legado 阅读](https://github.com/LegadoTeam/legado)** | 开源，支持 TTS 网络导入、多源书城与朗读 |
-| TTS 引擎 | MultiTTS | 离线多音源（闭源，官方渠道分发） |
+| TTS 引擎 | MultiTTS | 离线多音源（闭源，经作者分发渠道获取） |
 | TTS 引擎 | [CloneTTS](https://github.com/sipeter/CloneTTS) | 离线音色克隆 |
 | TTS 引擎 | [TalkifyTTS](https://github.com/LonePheasantWarrior/TalkifyTTS) | 云端大模型 TTS，支持 ChatGPT / Gemini / 豆包 / 微软等 |
 
