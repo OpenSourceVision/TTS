@@ -93,6 +93,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -987,7 +988,7 @@ fun CouiNavigationBar(
     selectedIndex: Int,
     itemCount: Int,
     modifier: Modifier = Modifier,
-    dragPosition: Float? = null,
+    dragPositionProvider: (() -> Float?)? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val colors = CouiTheme.colors
@@ -1038,15 +1039,15 @@ fun CouiNavigationBar(
                         ),
                         label = "couiNavIndicatorOffset"
                     )
-                    val indicatorOffset = if (dragPosition != null) {
-                        tabWidth * dragPosition.coerceIn(0f, (safeCount - 1).toFloat())
-                    } else {
-                        animatedOffset
-                    }
-
                     Box(
                         modifier = Modifier
-                            .offset(x = indicatorOffset)
+                            .offset {
+                                // 布局阶段延迟读取：拖动时仅重排指示器，不触发导航栏重组
+                                val x = dragPositionProvider?.invoke()?.let { drag ->
+                                    (tabWidth * drag.coerceIn(0f, (safeCount - 1).toFloat())).roundToPx()
+                                } ?: animatedOffset.roundToPx()
+                                IntOffset(x, 0)
+                            }
                             .width(tabWidth)
                             .fillMaxHeight()
                             .padding(horizontal = 3.dp, vertical = 5.dp)

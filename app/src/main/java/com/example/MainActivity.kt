@@ -75,7 +75,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         // Request POST_NOTIFICATIONS permission for foreground service on Android 13+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
         }
 
@@ -136,11 +139,14 @@ fun MainApp(
         }
 
         val pagerState = rememberPagerState(initialPage = initialTab, pageCount = { 4 })
-        val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
-        val dragPosition = if (isDragged) {
-            (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f)
-        } else {
-            null
+        // 拖动位置改为 lambda 延迟读取：由导航栏指示器的 offset{} 在布局阶段调用，拖动时不触发逐帧重组
+        val isDraggedState = pagerState.interactionSource.collectIsDraggedAsState()
+        val dragPositionProvider = {
+            if (isDraggedState.value) {
+                (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 3f)
+            } else {
+                null
+            }
         }
         val couiEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
         var isProgrammaticScroll by remember { mutableStateOf(false) }
@@ -180,7 +186,7 @@ fun MainApp(
                 CouiNavigationBar(
                     selectedIndex = selectedTab,
                     itemCount = 4,
-                    dragPosition = dragPosition
+                    dragPositionProvider = dragPositionProvider
                 ) {
                     CouiNavigationItem(
                         selected = selectedTab == 0,

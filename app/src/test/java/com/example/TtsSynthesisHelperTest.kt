@@ -174,6 +174,12 @@ class TtsSynthesisHelperTest {
         assertTrue(TtsSynthesisHelper.looksLikeFormBody("rate=1.2&text=你好"))
         assertFalse(TtsSynthesisHelper.looksLikeFormBody("1+1=2"))
         assertFalse(TtsSynthesisHelper.looksLikeFormBody("力量=100，敏捷=80"))
+        // 单字母键需通过值形态校验，防止正文撞车（e=mc2、s=100，敏捷=80）
+        assertFalse(TtsSynthesisHelper.looksLikeFormBody("e=mc2，s=100"))
+        assertFalse(TtsSynthesisHelper.looksLikeFormBody("s=100，敏捷=80"))
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("e=com.demo.tts"))
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("s=100"))
+        assertTrue(TtsSynthesisHelper.looksLikeFormBody("t=任意中文正文"))
     }
 
     @Test

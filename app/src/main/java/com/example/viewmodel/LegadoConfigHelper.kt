@@ -30,8 +30,9 @@ object LegadoConfigHelper {
             put("contentType", "audio/wav")
             // 与 README 推荐一致：每秒最多 1 个请求（"100" 会被 Legado 解析为每 100ms 1 次，即 10 req/s）
             put("concurrentRate", "1/1000")
-            // 固定 id：重复导入时覆盖同一条记录，而不是每次新增（HttpTTS 以 id 为主键）
-            put("id", 1L)
+            // 固定 id：重复导入时覆盖同一条记录，而不是每次新增（HttpTTS 以 id 为主键）。
+            // 选用非时间戳量级的常量，避免与第三方模板常见的毫秒时间戳 id 撞车
+            put("id", 999001001L)
         }.toString(2).replace("\\/", "/")
     }
 

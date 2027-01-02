@@ -438,10 +438,10 @@ class TtsServerService : Service() {
 
                 if (requestBody.isNotBlank()) {
                     val trimmedBody = requestBody.trim()
-                    // 按 Content-Type 分流：json 请求体视为纯文本/JSON；form 走表单解析；
-                    // text/plain 或缺失（旧版阅读模板）才使用已知参数键启发式
+                    // 按 Content-Type 分流：form 走表单解析；json 仅在正文为 JSON 对象时提取键值；
+                    // text/plain / 缺失 / 未知类型（旧版阅读模板）保持 JSON 试探 + 已知参数键启发式
                     val requestContentType = call.request.contentType().withoutParameters().toString().lowercase()
-                    if (trimmedBody.startsWith("{")) {
+                    fun parseJsonObjectIntoParams() {
                         try {
                             val json = JSONObject(trimmedBody)
                             val keys = json.keys()
@@ -453,14 +453,21 @@ class TtsServerService : Service() {
                             // 正文恰好以 { 开头但不是 JSON（如小说里的 {系统提示}）——回退为纯文本，避免吞字跳段
                             params["text"] = trimmedBody
                         }
-                    } else if (requestContentType == "application/x-www-form-urlencoded" ||
-                        (requestContentType != "application/json" && TtsSynthesisHelper.looksLikeFormBody(trimmedBody))
-                    ) {
-                        // 阅读 App 的 text={{java.encodeURI(speakText)}} 使用 URLEncoder 将空格编为 '+'、真加号编为 '%2B'，
-                        // 即使旧配置使用 Content-Type: text/plain 也必须按 '+' = 空格解码；纯文本正文与 JSON 不走此分支，会原样保留 '+'
-                        params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = false))
-                    } else {
-                        params["text"] = trimmedBody
+                    }
+                    when {
+                        requestContentType == "application/x-www-form-urlencoded" ->
+                            params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = false))
+                        requestContentType == "application/json" ->
+                            if (trimmedBody.startsWith("{")) parseJsonObjectIntoParams() else params["text"] = trimmedBody
+                        else -> {
+                            if (trimmedBody.startsWith("{")) {
+                                parseJsonObjectIntoParams()
+                            } else if (TtsSynthesisHelper.looksLikeFormBody(trimmedBody)) {
+                                params.putAll(TtsSynthesisHelper.parseQueryParams(trimmedBody, preservePlus = false))
+                            } else {
+                                params["text"] = trimmedBody
+                            }
+                        }
                     }
                 }
 
@@ -493,7 +500,10 @@ class TtsServerService : Service() {
                 val rate = rawRateStr?.toFloatOrNull()
                     ?.let { TtsSynthesisHelper.normalizeRate(it) }
                     ?: settings.speechRate.coerceIn(0.1f, 5.0f)
-                val pitch = normalizePitch(rawPitchStr?.toFloatOrNull() ?: settings.pitch)
+                // 应用内设置的语调为“直接倍率”语义，不经过分档归一化
+                val pitch = rawPitchStr?.toFloatOrNull()
+                    ?.let { normalizePitch(it) }
+                    ?: settings.pitch.coerceIn(0.1f, 2.5f)
                 enginePackage = params["engine"] ?: params["e"] ?: settings.targetEnginePackage
 
                 if (!TtsSynthesisHelper.isSpeakableText(text)) {
