@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -94,14 +95,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.CouiTheme
 
-val CouiCardShape = RoundedCornerShape(18.dp)
+// COUI 17: 独立卡片 17dp（Lp 3.0），偏好分组卡片 24dp（Lp 2.5）
+val CouiCardShape = RoundedCornerShape(17.dp)
+val CouiGroupCardShape = RoundedCornerShape(24.dp)
 val CouiInnerShape = RoundedCornerShape(12.dp)
+// 胶囊按钮 22dp（Regular 44dp 高度），圆角取高度一半
 val CouiButtonShape: Shape = CircleShape
-val CouiDialogShape = RoundedCornerShape(24.dp)
+// WindowDialog 默认圆角 19dp
+val CouiDialogShape = RoundedCornerShape(19.dp)
 
 @Composable
 private fun Modifier.couiPressScale(
@@ -131,6 +137,12 @@ fun CouiLargeHeader(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = CouiTheme.colors
+    val density = LocalDensity.current
+    // COUI 顶栏大标题固定 32dp，不跟随系统字体缩放（title1）
+    val topBarTitleStyle = MaterialTheme.typography.headlineLarge.copy(
+        fontSize = with(density) { 32.dp.toSp() },
+        lineHeight = with(density) { 39.4.dp.toSp() }
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -141,7 +153,7 @@ fun CouiLargeHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineLarge,
+                style = topBarTitleStyle,
                 color = colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -173,8 +185,8 @@ fun CouiSectionTitle(
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = CouiTheme.colors.textSecondary,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)
+        color = CouiTheme.colors.onBackgroundVariant,
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
     )
 }
 
@@ -337,7 +349,7 @@ fun CouiRow(
     isDropdown: Boolean = false,
     leadingIcon: ImageVector? = null,
     leadingTint: Color = CouiTheme.colors.primary,
-    minHeight: Dp = 70.dp,
+    minHeight: Dp = 72.dp,
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
@@ -431,7 +443,7 @@ fun CouiSwitchRow(
     leadingIcon: ImageVector? = null,
     leadingTint: Color = CouiTheme.colors.primary,
     leadingContent: (@Composable () -> Unit)? = null,
-    minHeight: Dp = 70.dp,
+    minHeight: Dp = 72.dp,
     switchModifier: Modifier = Modifier
 ) {
     val colors = CouiTheme.colors
@@ -522,13 +534,13 @@ fun CouiActionButton(
         CouiButtonVariant.Primary -> colors.primary
         CouiButtonVariant.Secondary -> colors.surfaceSecondary
         CouiButtonVariant.Destructive -> colors.error
-        CouiButtonVariant.TonalPrimary -> colors.primaryContainer
+        CouiButtonVariant.TonalPrimary -> colors.tertiaryContainer
     }
     val contentColor = when (variant) {
         CouiButtonVariant.Primary -> colors.onPrimary
         CouiButtonVariant.Secondary -> colors.textPrimary
-        CouiButtonVariant.Destructive -> Color.White
-        CouiButtonVariant.TonalPrimary -> colors.onPrimaryContainer
+        CouiButtonVariant.Destructive -> colors.onError
+        CouiButtonVariant.TonalPrimary -> colors.onTertiaryContainer
     }
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -548,18 +560,20 @@ fun CouiActionButton(
             disabledContainerColor = containerColor.copy(alpha = 0.45f),
             disabledContentColor = contentColor.copy(alpha = 0.55f)
         ),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+        // COUI ButtonDefaults.Regular: insideMargin horizontal 12dp / vertical 8dp
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         modifier = modifier
-            .couiPressScale(interactionSource, pressedScale = 0.96f)
+            .widthIn(min = 58.dp)
+            .couiPressScale(interactionSource, pressedScale = 0.92f)
             .heightIn(min = height)
     ) {
         if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(17.dp)
+                modifier = Modifier.size(20.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
         }
         Text(
             text = text,
@@ -569,6 +583,16 @@ fun CouiActionButton(
         )
     }
 }
+
+/**
+ * COUI 17 输入形态：
+ * - [Line]：弹窗 / 底部面板 / 单行编辑的默认形态（TextField 默认 Line 模式）。
+ *   16sp 裸文本 + 0.33dp 细下划线，聚焦时主题色 1dp 线；label 作为占位符。
+ * - [InputView]：页面内独立表单的卡片输入（Card + TextFieldMode.None）。
+ *   12dp 圆角、16dp 水平内边距、16sp Medium 标题、无装饰输入区。
+ * 两者均不再使用 COUI 已不推荐的旧版 Rectangle 圆角矩形输入框。
+ */
+enum class CouiTextFieldStyle { Line, InputView }
 
 @Composable
 fun CouiTextField(
@@ -588,56 +612,42 @@ fun CouiTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: (@Composable () -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null,
+    style: CouiTextFieldStyle = CouiTextFieldStyle.Line,
     shape: RoundedCornerShape = CouiInnerShape,
-    containerColor: Color = CouiTheme.colors.surfaceSecondary
+    containerColor: Color = CouiTheme.colors.surface
 ) {
     val colors = CouiTheme.colors
     var isFocused by remember { mutableStateOf(false) }
 
-    val borderColor by animateColorAsState(
+    val lineColor by animateColorAsState(
         targetValue = when {
             isError -> colors.error
             isFocused -> colors.primary
-            else -> Color.Transparent
+            else -> colors.divider
         },
         animationSpec = tween(150),
-        label = "couiFieldBorder"
+        label = "couiFieldLineColor"
     )
-    val borderWidth by animateDpAsState(
-        targetValue = if (isFocused || isError) 1.25.dp else 0.dp,
+    val lineThickness by animateDpAsState(
+        targetValue = if (isFocused || isError) 1.dp else 0.33.dp,
         animationSpec = tween(150),
-        label = "couiFieldBorderWidth"
+        label = "couiFieldLineThickness"
     )
 
-    Column(modifier = containerModifier.fillMaxWidth()) {
-        if (!label.isNullOrBlank()) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isError) colors.error else colors.textSecondary,
-                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-            )
-        }
+    val fieldTextStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary)
+    val placeholderText = label?.takeIf { it.isNotBlank() } ?: placeholder
 
+    val field: @Composable () -> Unit = {
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = modifier
                 .fillMaxWidth()
-                .then(if (fillHeight) Modifier.weight(1f) else Modifier)
-                .onFocusChanged { isFocused = it.isFocused }
-                .clip(shape)
-                .background(containerColor, shape)
-                .then(
-                    if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape)
-                    else Modifier
-                ),
+                .onFocusChanged { isFocused = it.isFocused },
             singleLine = singleLine,
             minLines = minLines,
             maxLines = maxLines,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                color = colors.textPrimary
-            ),
+            textStyle = fieldTextStyle,
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
@@ -645,10 +655,7 @@ fun CouiTextField(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            horizontal = 14.dp,
-                            vertical = if (singleLine) 12.dp else 12.dp
-                        ),
+                        .padding(vertical = if (singleLine) 10.dp else 8.dp),
                     verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top
                 ) {
                     if (leadingIcon != null) {
@@ -656,11 +663,10 @@ fun CouiTextField(
                         Spacer(modifier = Modifier.width(8.dp))
                     }
                     Box(modifier = Modifier.weight(1f)) {
-                        if (value.isEmpty() && !placeholder.isNullOrBlank()) {
+                        if (value.isEmpty() && !placeholderText.isNullOrBlank()) {
                             Text(
-                                text = placeholder,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textTertiary,
+                                text = placeholderText,
+                                style = fieldTextStyle.copy(color = colors.textTertiary),
                                 maxLines = if (singleLine) 1 else 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -674,14 +680,52 @@ fun CouiTextField(
                 }
             }
         )
+    }
 
+    val supporting: @Composable () -> Unit = {
         if (!supportingText.isNullOrBlank()) {
             Text(
                 text = supportingText,
                 style = MaterialTheme.typography.labelSmall,
                 color = if (isError) colors.error else colors.textSecondary,
-                modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
+        }
+    }
+
+    when (style) {
+        CouiTextFieldStyle.Line -> Column(modifier = containerModifier.fillMaxWidth()) {
+            field()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(lineThickness)
+                    .background(lineColor)
+            )
+            supporting()
+        }
+        CouiTextFieldStyle.InputView -> Box(
+            modifier = containerModifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(containerColor)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                if (!label.isNullOrBlank()) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (isError) colors.error else colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
+                field()
+                supporting()
+            }
         }
     }
 }
@@ -700,7 +744,7 @@ fun CouiSearchBar(
         label = "couiSearchBorder"
     )
     val borderWidth by animateDpAsState(
-        targetValue = if (isFocused) 1.25.dp else 0.dp,
+        targetValue = if (isFocused) 1.8.dp else 0.dp,
         label = "couiSearchBorderWidth"
     )
 
@@ -709,7 +753,8 @@ fun CouiSearchBar(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            // COUI InputFieldMinHeight = 40dp；视觉高度对齐官方，可读性/触控由外层间距补足
+            .heightIn(min = 40.dp)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(CircleShape)
             .background(colors.surface, CircleShape)
@@ -718,7 +763,10 @@ fun CouiSearchBar(
                 else Modifier
             ),
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
+        // COUI InputFieldFontSize = 15sp
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 15.sp,
+            lineHeight = 17.4.sp,
             color = colors.textPrimary
         ),
         cursorBrush = SolidColor(colors.primary),
@@ -726,7 +774,7 @@ fun CouiSearchBar(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 16.dp, end = 2.dp),
+                    .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -735,7 +783,7 @@ fun CouiSearchBar(
                     tint = colors.textSecondary,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.CenterStart
@@ -743,7 +791,10 @@ fun CouiSearchBar(
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontSize = 15.sp,
+                                lineHeight = 17.4.sp
+                            ),
                             color = colors.textTertiary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -758,15 +809,15 @@ fun CouiSearchBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .size(48.dp)
+                            // COUI：TrailingIconTouchTargetSize = 36dp，视觉圆形 18dp
+                            .size(36.dp)
                             .clip(CircleShape)
                             .clickable(role = Role.Button) { onValueChange("") },
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(18.dp)
                                 .clip(CircleShape)
                                 .background(colors.surfaceHighlight),
                             contentAlignment = Alignment.Center
@@ -775,13 +826,10 @@ fun CouiSearchBar(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "清除搜索",
                                 tint = colors.textSecondary,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                         }
                     }
-                }
-                if (value.isEmpty()) {
-                    Spacer(modifier = Modifier.width(14.dp))
                 }
             }
         }
@@ -861,8 +909,9 @@ fun CouiDialog(
     ) {
         Surface(
             modifier = modifier
-                .padding(horizontal = 24.dp, vertical = 24.dp)
-                .widthIn(max = 440.dp)
+                // COUI WindowDialog：outsideMargin (16, 24)，MaxWidth 392dp
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .widthIn(max = 392.dp)
                 .fillMaxWidth(),
             shape = CouiDialogShape,
             color = colors.surface,
@@ -873,7 +922,7 @@ fun CouiDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 22.dp)
             ) {
                 Text(
                     text = title,
@@ -890,7 +939,7 @@ fun CouiDialog(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 content()
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -913,7 +962,8 @@ fun CouiDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        shape = RoundedCornerShape(16.dp),
+        // COUI 17 弹层固定 28dp 圆角（Lp n≈2.5 超椭圆）
+        shape = RoundedCornerShape(28.dp),
         containerColor = colors.surface,
         tonalElevation = 0.dp,
         shadowElevation = 10.dp,
@@ -941,14 +991,16 @@ fun CouiDropdownMenuItem(
     }
 
     DropdownMenuItem(
-        modifier = modifier.background(
-            if (selected) colors.primaryContainer.copy(alpha = 0.55f) else Color.Transparent
-        ),
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .background(
+                if (selected) colors.tertiaryContainer.copy(alpha = 0.55f) else Color.Transparent
+            ),
         text = {
             Column {
                 Text(
                     text = text,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     color = textColor
                 )
@@ -1004,7 +1056,7 @@ fun CouiNavigationBar(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             Surface(
                 modifier = Modifier
@@ -1027,8 +1079,9 @@ fun CouiNavigationBar(
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp)
-                        .padding(horizontal = 6.dp)
+                        // COUI BottomFloatingNavigationBarDefaults.BarHeight = 56dp / CornerRadius = 28dp
+                        .height(56.dp)
+                        .padding(horizontal = 12.dp)
                 ) {
                     val safeCount = itemCount.coerceAtLeast(1)
                     val tabWidth = maxWidth / safeCount
@@ -1052,9 +1105,9 @@ fun CouiNavigationBar(
                             }
                             .width(tabWidth)
                             .fillMaxHeight()
-                            .padding(horizontal = 3.dp, vertical = 5.dp)
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
                             .clip(CircleShape)
-                            .background(colors.primaryContainer)
+                            .background(colors.tertiaryContainer)
                     )
 
                     Row(
@@ -1079,6 +1132,13 @@ fun RowScope.CouiNavigationItem(
     modifier: Modifier = Modifier
 ) {
     val colors = CouiTheme.colors
+    val density = LocalDensity.current
+    // COUI 底栏标签 10sp，按 dp 固定（不跟随系统字体缩放）
+    val navLabelStyle = MaterialTheme.typography.labelSmall.copy(
+        fontSize = with(density) { 10.dp.toSp() },
+        lineHeight = with(density) { 12.dp.toSp() },
+        fontWeight = FontWeight.Medium
+    )
     val tint by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.textSecondary,
         animationSpec = tween(200),
@@ -1099,7 +1159,7 @@ fun RowScope.CouiNavigationItem(
             .weight(1f)
             .fillMaxHeight()
             .minimumInteractiveComponentSize()
-            .padding(horizontal = 3.dp, vertical = 5.dp)
+            .padding(horizontal = 3.dp, vertical = 4.dp)
             .couiPressScale(interactionSource, pressedScale = 0.92f)
             .clip(CircleShape)
             .clickable(
@@ -1124,15 +1184,15 @@ fun RowScope.CouiNavigationItem(
                     contentDescription = label,
                     tint = tint,
                     modifier = Modifier
-                        .size(20.dp)
+                        // COUI 底栏图标 24dp
+                        .size(24.dp)
                         .scale(scale)
                 )
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                style = navLabelStyle,
                 color = tint,
                 maxLines = 1
             )
@@ -1146,7 +1206,7 @@ fun CouiBentoMetricCard(
     value: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    minHeight: Dp = 76.dp
+    minHeight: Dp = 72.dp
 ) {
     val colors = CouiTheme.colors
     CouiCard(
@@ -1197,13 +1257,13 @@ fun CouiBentoActionCard(
     isPrimary: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    minHeight: Dp = 76.dp
+    minHeight: Dp = 72.dp
 ) {
     val colors = CouiTheme.colors
     val containerColor = if (isPrimary) colors.primary else colors.surface
     val contentColor = if (isPrimary) colors.onPrimary else colors.textPrimary
     val iconTint = if (isPrimary) colors.onPrimary else colors.primary
-    val iconBg = if (isPrimary) Color.White.copy(alpha = 0.2f) else colors.primaryContainer
+    val iconBg = if (isPrimary) Color.White.copy(alpha = 0.2f) else colors.tertiaryContainer
 
     CouiCard(
         modifier = modifier,

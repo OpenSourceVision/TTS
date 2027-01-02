@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,6 +55,7 @@ import com.example.data.LocalBackupStorageHelper
 import com.example.ui.coui.CouiActionButton
 import com.example.ui.coui.CouiButtonVariant
 import com.example.ui.coui.CouiCard
+import com.example.ui.coui.CouiGroupCardShape
 import com.example.ui.coui.CouiDialog
 import com.example.ui.coui.CouiDropdownMenu
 import com.example.ui.coui.CouiDropdownMenuItem
@@ -140,7 +142,7 @@ fun SettingsScreen(
         // 1. General
         CouiSectionTitle(text = "通用")
 
-        CouiCard {
+        CouiCard(shape = CouiGroupCardShape) {
             var themeDropdownExpanded by remember { mutableStateOf(false) }
             val themeLabel = when (settings.themeMode) {
                 1 -> "浅色"
@@ -205,7 +207,7 @@ fun SettingsScreen(
             }
         }
 
-        CouiCard {
+        CouiCard(shape = CouiGroupCardShape) {
             CouiSwitchRow(
                 title = "忽略电池优化",
                 checked = isBatteryOptimizing,
@@ -279,7 +281,7 @@ fun SettingsScreen(
             }
         }
 
-        CouiCard {
+        CouiCard(shape = CouiGroupCardShape) {
             CouiRow(
                 title = "本地备份",
                 summary = "目录: ${LocalBackupStorageHelper.PUBLIC_BACKUP_DISPLAY_PATH}",
@@ -340,7 +342,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        CouiCard {
+        CouiCard(shape = CouiGroupCardShape) {
             CouiRow(
                 title = "WebDAV",
                 endValue = if (settings.webdavUrl.isBlank()) "未配置" else "已配置",
@@ -353,7 +355,7 @@ fun SettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(70.dp),
+                    .heightIn(min = 72.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 var syncingBackup by remember { mutableStateOf(false) }
@@ -460,7 +462,7 @@ fun SettingsScreen(
         }
         val versionName = packageInfo?.versionName ?: "1.0.0"
 
-        CouiCard {
+        CouiCard(shape = CouiGroupCardShape) {
             CouiRow(
                 title = "版本",
                 endValue = "v$versionName",
@@ -553,7 +555,6 @@ fun SettingsScreen(
                         },
                         enabled = !testingConnection,
                         variant = CouiButtonVariant.TonalPrimary,
-                        height = 42.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("webdav_test_button")

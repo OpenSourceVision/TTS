@@ -4,88 +4,76 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
-// 大厂标准产品字体层级体系 (COUI Flagship Scale)：
-// 页面大标题：28.sp SemiBold
-// 核心指标数值：22.sp SemiBold (等宽数字 tnum)
-// 弹窗标题：18.sp SemiBold
-// 主列表标题 / 正文：15.sp Medium / Normal
-// 按钮标签：14.sp Medium
-// 摘要 / 辅助数值：13.sp Normal
-// 分区小标题：12.sp Medium
-// 微标签 / 导航栏 / 状态胶囊：11.sp Medium
+// COUI 17（ColorOS 17）官方文本样式，见
+// https://costben.github.io/coui17/zh_CN/guide/textstyles
+//
+// 官方样式            字号    字重        行高倍数     约合行高
+// title1              32sp   SemiBold    1.2322em    39.4sp
+// title2              24sp   SemiBold    1.2em       28.8sp
+// title3              20sp   Medium      1.1831em    23.7sp
+// title4              18sp   Medium      1.2381em    22.3sp
+// headline1/2         16sp   Medium      1.158em     18.5sp
+// main / paragraph    17sp   Normal      1.158em     19.7sp
+// body1               16sp   Normal      1.158em     18.5sp
+// body2               14sp   Normal      1.2245em    17.1sp
+// footnote1           13sp   Normal      1.2245em    15.9sp
+// footnote2           12sp   Normal      1.143em     13.7sp
+// button              16sp   Medium      1.263em     20.2sp
+// subtitle            14sp   Bold        1.2245em    17.1sp
+//
+// 行高统一使用 LineHeightStyle(Alignment.Top, Trim.None)，对应 COUI 的
+// lineSpacingMultiplier 行为（额外行距落在文字下方且首尾不裁剪）。
+
+private fun couiStyle(
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    fontWeight: FontWeight,
+    fontFeatureSettings: String? = null,
+): TextStyle = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = fontWeight,
+    fontSize = fontSize,
+    lineHeight = lineHeight,
+    letterSpacing = 0.sp,
+    fontFeatureSettings = fontFeatureSettings,
+    lineHeightStyle = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Top,
+        trim = LineHeightStyle.Trim.None,
+    ),
+)
+
 val Typography = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.4).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.2).sp,
-        fontFeatureSettings = "tnum"
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.2.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.1.sp,
-        fontFeatureSettings = "tnum"
-    )
+    // Material 3 未使用的 display 槽位也显式绑定到 COUI 字阶，避免回落到 M3 默认值。
+    displayLarge = couiStyle(32.sp, 39.4.sp, FontWeight.SemiBold),
+    displayMedium = couiStyle(32.sp, 39.4.sp, FontWeight.SemiBold),
+    displaySmall = couiStyle(24.sp, 28.8.sp, FontWeight.SemiBold, "tnum"),
+
+    // title1：页面标题（顶栏大标题在组件内按固定 32dp 绘制，不随字体缩放）
+    headlineLarge = couiStyle(32.sp, 39.4.sp, FontWeight.SemiBold),
+    // title2：核心指标数值（等宽数字）
+    headlineMedium = couiStyle(24.sp, 28.8.sp, FontWeight.SemiBold, "tnum"),
+    // title3
+    headlineSmall = couiStyle(20.sp, 23.7.sp, FontWeight.Medium),
+    // title4：弹窗标题
+    titleLarge = couiStyle(18.sp, 22.3.sp, FontWeight.Medium),
+    // headline2：列表标题 / 强调正文
+    titleMedium = couiStyle(16.sp, 18.5.sp, FontWeight.Medium),
+    // subtitle
+    titleSmall = couiStyle(14.sp, 17.1.sp, FontWeight.Bold),
+    // body1：标准正文 / 输入框文本
+    bodyLarge = couiStyle(16.sp, 18.5.sp, FontWeight.Normal),
+    // body2：次要正文 / 日志正文
+    bodyMedium = couiStyle(14.sp, 17.1.sp, FontWeight.Normal),
+    // footnote1：说明文字
+    bodySmall = couiStyle(13.sp, 15.9.sp, FontWeight.Normal),
+    // button：按钮文字（16sp Medium）
+    labelLarge = couiStyle(16.sp, 20.2.sp, FontWeight.Medium),
+    // COUI SmallTitle：12sp Medium，用于分区小标题
+    labelMedium = couiStyle(12.sp, 16.sp, FontWeight.Medium),
+    // footnote2：微标签、元信息（等宽数字）；不再使用 11sp
+    labelSmall = couiStyle(12.sp, 13.7.sp, FontWeight.Normal, "tnum"),
 )

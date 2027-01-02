@@ -64,7 +64,7 @@ import com.example.data.RuleGroupEntity
 import com.example.ui.coui.CouiActionButton
 import com.example.ui.coui.CouiButtonVariant
 import com.example.ui.coui.CouiCard
-import com.example.ui.coui.CouiCardShape
+import com.example.ui.coui.CouiGroupCardShape
 import com.example.ui.coui.CouiDialog
 import com.example.ui.coui.CouiDropdownMenu
 import com.example.ui.coui.CouiDropdownMenuItem
@@ -292,9 +292,9 @@ fun RulesScreen(
                     }
 
                     CouiCard(
-                        shape = CouiCardShape,
+                        shape = CouiGroupCardShape,
                         modifier = Modifier
-                            .clip(CouiCardShape)
+                            .clip(CouiGroupCardShape)
                             .testTag("group_card_${group.id}")
                     ) {
                         Column {
@@ -316,7 +316,7 @@ fun RulesScreen(
                                         modifier = Modifier
                                             .size(30.dp)
                                             .clip(CircleShape)
-                                            .background(colors.primaryContainer),
+                                            .background(colors.tertiaryContainer),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
@@ -461,7 +461,7 @@ fun RulesScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .clip(RoundedCornerShape(7.dp))
-                                                            .background(colors.primaryContainer)
+                                                            .background(colors.tertiaryContainer)
                                                             .padding(horizontal = 8.dp, vertical = 4.dp)
                                                     ) {
                                                         Text(
@@ -469,7 +469,7 @@ fun RulesScreen(
                                                             style = MaterialTheme.typography.bodySmall,
                                                             fontFamily = FontFamily.Monospace,
                                                             fontWeight = FontWeight.SemiBold,
-                                                            color = colors.onPrimaryContainer
+                                                            color = colors.onTertiaryContainer
                                                         )
                                                     }
 
@@ -506,8 +506,7 @@ fun RulesScreen(
                                                 ) {
                                                     CouiSwitch(
                                                         checked = rule.isEnabled,
-                                                        onCheckedChange = { viewModel.toggleRuleEnabled(rule) },
-                                                        modifier = Modifier.scale(0.82f)
+                                                        onCheckedChange = { viewModel.toggleRuleEnabled(rule) }
                                                     )
 
                                                     IconButton(
@@ -655,7 +654,7 @@ fun RulesScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(colors.primaryContainer.copy(alpha = 0.7f))
+                                .background(colors.tertiaryContainer.copy(alpha = 0.7f))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -669,7 +668,7 @@ fun RulesScreen(
                             Text(
                                 text = "分组: $groupTitle",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = colors.onPrimaryContainer,
+                                color = colors.onTertiaryContainer,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

@@ -61,6 +61,7 @@ import com.example.ui.coui.CouiSectionTitle
 import com.example.ui.coui.CouiSlider
 import com.example.ui.coui.CouiSwitchRow
 import com.example.ui.coui.CouiTextField
+import com.example.ui.coui.CouiTextFieldStyle
 import com.example.ui.theme.CouiTheme
 import com.example.viewmodel.TtsViewModel
 import java.util.Locale
@@ -277,6 +278,8 @@ fun DashboardScreen(
                     value = testText,
                     onValueChange = { testText = it },
                     placeholder = "输入测试文本",
+                    // 页面内表单使用 COUI 17 InputView 卡片输入形态
+                    style = CouiTextFieldStyle.InputView,
                     singleLine = false,
                     minLines = 4,
                     maxLines = 5,
@@ -293,7 +296,7 @@ fun DashboardScreen(
                     Text(
                         text = "${testText.length} 字",
                         style = MaterialTheme.typography.labelSmall,
-                        color = colors.textTertiary
+                        color = colors.textSecondary
                     )
 
                     if (isTesting) {
@@ -302,7 +305,6 @@ fun DashboardScreen(
                             onClick = { viewModel.stopTest() },
                             variant = CouiButtonVariant.Destructive,
                             icon = Icons.Rounded.Stop,
-                            height = 36.dp,
                             modifier = Modifier.testTag("stop_test_button")
                         )
                     } else {
@@ -319,7 +321,6 @@ fun DashboardScreen(
                             },
                             variant = CouiButtonVariant.TonalPrimary,
                             icon = Icons.Rounded.PlayArrow,
-                            height = 36.dp,
                             modifier = Modifier.testTag("start_test_button")
                         )
                     }

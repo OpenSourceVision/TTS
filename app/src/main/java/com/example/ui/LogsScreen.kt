@@ -264,13 +264,13 @@ fun LogsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .background(colors.primaryContainer)
+                                                .background(colors.tertiaryContainer)
                                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                                         ) {
                                             Text(
                                                 text = "${hit.ruleTarget} → ${hit.replacement}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = colors.onPrimaryContainer,
+                                                color = colors.onTertiaryContainer,
                                                 fontWeight = FontWeight.Medium
                                             )
                                         }
@@ -295,7 +295,7 @@ fun LogsScreen(
                                 Text(
                                     text = formattedTime,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textTertiary
+                                    color = colors.textSecondary
                                 )
                             }
 
